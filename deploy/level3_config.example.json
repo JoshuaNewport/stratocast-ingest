@@ -1,0 +1,13 @@
+{
+  "active_window_seconds": 1800,
+  "max_frames_per_station": 100,
+  "max_poll_interval_seconds": 90,
+  "monitored_stations": [
+    "KCRP",
+    "KEWX",
+    "KTLX"
+  ],
+  "scan_interval_seconds": 10,
+  "storage_bits": 8,
+  "thread_pool_size": 8
+}

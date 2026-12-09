@@ -1,0 +1,27 @@
+[Unit]
+Description=StratoCast Level III ingest daemon
+After=network-online.target
+Wants=network-online.target
+# A refused data root (.owner check) fails every start; give up after 5 tries.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=stratocast
+Group=stratocast
+EnvironmentFile=-/etc/stratocast/stratocast.env
+# The data root is created and claimed (.owner) by the daemon itself.
+WorkingDirectory=/srv/stratocast
+ExecStart=/opt/stratocast/bin/stratocast-l3
+Restart=on-failure
+RestartSec=10
+# Admin API: 127.0.0.1:13481. Reads (never writes) $SC_DATA_ROOT/mrms.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/stratocast
+
+[Install]
+WantedBy=multi-user.target
