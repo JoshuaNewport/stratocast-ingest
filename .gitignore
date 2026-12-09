@@ -1,0 +1,33 @@
+# Build trees
+build/
+build*/
+out/
+bin/
+*.o
+*.a
+*.so
+
+# Runtime data
+/data/
+.test_data/
+test_data/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*~
+
+# Logs
+*.log
+
+# Stray radar outputs
+/*.RDA
+/*.png
+python/*.RDA
+python/*.png
