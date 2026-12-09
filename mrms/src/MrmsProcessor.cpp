@@ -7,6 +7,7 @@
 // metadata stay identical to the existing pipeline.
 
 #include "sci/mrms/MrmsProcessor.h"
+#include "sci/core/DataRoot.h"
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
 #include "sci/l3/LevelIII_Types.h"
@@ -155,7 +156,7 @@ struct PolarGeometry {
 };
 
 struct Options {
-    fs::path dataDir = "/home/joshua/data/weather_nomad/radar";
+    fs::path dataDir = sci::core::resolve_data_dir("mrms");
     bool once = false;
     bool validate = false;
     bool hrrrOnly = false;
@@ -346,8 +347,8 @@ void printUsage(const char* program) {
         << "the pseudo-station MRMS.\n"
         << "\n"
         << "Options:\n"
-        << "  --data-dir PATH       Radar data root (default: "
-        << "/home/joshua/data/weather_nomad/radar)\n"
+        << "  --data-dir PATH       MRMS data directory (default: $SC_DATA_ROOT/mrms,\n"
+        << "                        SC_DATA_ROOT=/srv/stratocast/data)\n"
         << "  --once                Run one fetch/process cycle and exit\n"
         << "  --interval N          Seconds between cycles when not --once (default: 120)\n"
         << "  --validate            Read back each RDA file and report metadata/coverage\n"

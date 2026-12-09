@@ -20,6 +20,7 @@
 #include "sci/l2/AWSInitializer.h"
 #include "sci/l2/DecompressionUtils.h"
 #include "sci/l2/TerminalUI.h"
+#include "sci/core/DataRoot.h"
 #include <thread>
 #include <unistd.h>
 
@@ -30,18 +31,6 @@ static std::atomic<bool> shutdown_requested(false);
 void signal_handler(int signum) {
     std::cout << "\n🛑 Received signal " << signum << ", shutting down..." << std::endl;
     shutdown_requested = true;
-}
-
-std::string get_executable_directory() {
-    char result[256];
-    ssize_t count = readlink("/proc/self/exe", result, 255);
-    if (count != -1) {
-        result[count] = '\0';
-        std::string exe_path(result);
-        size_t pos = exe_path.find_last_of("/");
-        return exe_path.substr(0, pos);
-    }
-    return ".";
 }
 
 int main(int argc, char* argv[]) {
@@ -87,6 +76,7 @@ int main(int argc, char* argv[]) {
                       << "  --no-volumetric     Disable saving volumetric files\n"
                       << "  --threads N         Number of worker threads\n"
                       << "  --data-dir PATH     Directory where Level II data will be stored\n"
+                      << "                      (default: $SC_DATA_ROOT/l2, SC_DATA_ROOT=/srv/stratocast/data)\n"
                       << "  --buffer-count N    Number of pre-allocated buffers\n"
                       << "  --buffer-size N     Size of each buffer in MB\n"
                       << "  --help              Show this help message\n";
@@ -106,14 +96,7 @@ int main(int argc, char* argv[]) {
     signal(SIGHUP, signal_handler);
 
     try {
-        std::string base_dir = get_executable_directory();
-        std::string level2_data_path;
-
-        if (!cmd_data_dir.empty()) {
-            level2_data_path = cmd_data_dir;
-        } else {
-            level2_data_path = base_dir + "/data/levelii";
-        }
+        const std::string level2_data_path = sci::core::resolve_data_dir("l2", cmd_data_dir).string();
 
         std::cout << "📁 Data directory:" << std::endl;
         std::cout << "   Level II: " << level2_data_path << std::endl;

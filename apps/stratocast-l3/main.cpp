@@ -15,6 +15,7 @@
 #include "sci/l3/AWSInitializer.h"
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
+#include "sci/core/DataRoot.h"
 
 namespace sci::l3 {
 
@@ -23,18 +24,6 @@ static std::atomic<bool> shutdown_requested(false);
 void signal_handler(int signum) {
     std::cout << "\n🛑 Received signal " << signum << ", shutting down..." << std::endl;
     shutdown_requested = true;
-}
-
-std::string get_executable_directory() {
-    char result[256];
-    ssize_t count = readlink("/proc/self/exe", result, 255);
-    if (count != -1) {
-        result[count] = '\0';
-        std::string exe_path(result);
-        size_t pos = exe_path.find_last_of("/");
-        return exe_path.substr(0, pos);
-    }
-    return ".";
 }
 
 } // namespace sci::l3
@@ -46,6 +35,7 @@ int main(int argc, char* argv[]) {
     bool use_quiet = true;
     int cmd_threads = -1;
     std::string cmd_data_dir;
+    std::string cmd_mrms_data_dir;
     int port = 13481;
     uint8_t storage_bits = 8;
 
@@ -59,6 +49,8 @@ int main(int argc, char* argv[]) {
             cmd_threads = std::stoi(argv[++i]);
         } else if (arg == "--data-dir" && i + 1 < argc) {
             cmd_data_dir = argv[++i];
+        } else if (arg == "--mrms-data-dir" && i + 1 < argc) {
+            cmd_mrms_data_dir = argv[++i];
         } else if (arg == "--port" && i + 1 < argc) {
             port = std::stoi(argv[++i]);
         } else if (arg == "--bits" && i + 1 < argc) {
@@ -75,6 +67,9 @@ int main(int argc, char* argv[]) {
                       << "  --port N               Port for HTTP admin server (default: 13481)\n"
                       << "  --threads N            Number of worker threads\n"
                       << "  --data-dir PATH        Directory where Level III data will be stored\n"
+                      << "                         (default: $SC_DATA_ROOT/l3, SC_DATA_ROOT=/srv/stratocast/data)\n"
+                      << "  --mrms-data-dir PATH   MRMS data directory read for single-site precip type\n"
+                      << "                         (default: $SC_DATA_ROOT/mrms)\n"
                       << "  --bits N               Storage bit depth (8 or 16, default: 8)\n"
                       << "  --verbose              Enable detailed logging output\n"
                       << "  --help                 Show this help message\n";
@@ -96,16 +91,11 @@ int main(int argc, char* argv[]) {
         // Initialize AWS SDK
         AWSInitializer aws_init;
 
-        std::string base_dir = get_executable_directory();
-        std::string level3_data_path;
-
-        if (!cmd_data_dir.empty()) {
-            level3_data_path = cmd_data_dir;
-        } else {
-            level3_data_path = "/home/joshua/data/weather_nomad/radar";
-        }
+        const std::string level3_data_path = sci::core::resolve_data_dir("l3", cmd_data_dir).string();
+        const std::string mrms_data_path = sci::core::resolve_data_dir("mrms", cmd_mrms_data_dir).string();
 
         std::cout << "📁 Data directory: " << level3_data_path << std::endl;
+        std::cout << "📁 MRMS input (read-only): " << mrms_data_path << std::endl;
         std::cout.flush();
 
         auto storage_manager = std::make_shared<FrameStorageManager>(level3_data_path);
@@ -116,6 +106,7 @@ int main(int argc, char* argv[]) {
         FrameFetcherConfig fetcher_config;
         if (cmd_threads > 0) fetcher_config.thread_pool_size = cmd_threads;
         fetcher_config.storage_bits = storage_bits;
+        fetcher_config.mrms_data_dir = mrms_data_path;
 
         const char* env_queue = std::getenv("NEXRAD_SQS_QUEUE_URL");
         if (env_queue && std::strlen(env_queue) > 0) {

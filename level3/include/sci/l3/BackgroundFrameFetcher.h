@@ -63,6 +63,11 @@ struct FrameFetcherConfig {
     int sqs_wait_time_seconds = 20;       // SQS long-poll wait per ReceiveMessage call
     int sqs_max_messages = 10;            // max messages per ReceiveMessage call
 
+    // Data directory of the MRMS daemon, read (never written) for the
+    // full-domain precipitation-type grid used by single-site precip type.
+    // Empty means "same directory as this daemon's storage" (old layout).
+    std::string mrms_data_dir;
+
 };
 
 class BackgroundFrameFetcher {

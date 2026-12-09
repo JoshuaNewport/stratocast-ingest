@@ -421,6 +421,7 @@ uint16_t findNearestTypedCell(const ModelFrame& grid, const GateGridPoint& point
 }
 
 bool generateSingleSitePrecipType(FrameStorageManager& storage,
+                                  const std::string& mrmsDataDir,
                                   const RadarFrame& reflectivity,
                                   const std::string& station,
                                   const std::string& timestamp) {
@@ -434,7 +435,8 @@ bool generateSingleSitePrecipType(FrameStorageManager& storage,
     if (!lowestTiltTracker().isLowest(station, reflectivity.elevation)) {
         return false;
     }
-    const std::string basePath = storage.get_base_path();
+    const std::string basePath =
+        mrmsDataDir.empty() ? storage.get_base_path() : mrmsDataDir;
     const PrecipGridEntry entry = precipGridCache().get(basePath, timestamp);
     if (!entry.type) return false;
     const ModelFrame* grid = entry.type.get();
@@ -1442,7 +1444,7 @@ bool BackgroundFrameFetcher::fetch_and_process(const DiscoveryItem& item) {
             // footprint is required; the nearest typed 0.02-degree consensus
             // cell supplies the class and local reflectivity supplies the mask.
             try {
-                generateSingleSitePrecipType(*storage_, frame, captured_station,
+                generateSingleSitePrecipType(*storage_, config_.mrms_data_dir, frame, captured_station,
                                              captured_timestamp);
             } catch (const std::exception& e) {
                 log_error("Single-site precipitation type failed for " +
