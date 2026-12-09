@@ -19,9 +19,23 @@ endif()
 
 find_package(Threads REQUIRED)
 
+# SQLite3::SQLite3 replaced the deprecated SQLite::SQLite3 target in CMake 4.1.
+if(SCI_BUILD_L2 OR SCI_BUILD_L3)
+    find_package(SQLite3 REQUIRED)
+    if(TARGET SQLite3::SQLite3)
+        set(SCI_SQLITE3_TARGET SQLite3::SQLite3)
+    else()
+        set(SCI_SQLITE3_TARGET SQLite::SQLite3)
+    endif()
+endif()
+
 if(ENABLE_TESTING)
     enable_testing()
 endif()
 
 add_subdirectory(third_party)
 add_subdirectory(core)
+
+if(SCI_BUILD_L2)
+    add_subdirectory(level2)
+endif()
