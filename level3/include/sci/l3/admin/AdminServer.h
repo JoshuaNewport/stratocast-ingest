@@ -6,7 +6,7 @@
 
 namespace sci::core { class WebServer; }
 
-namespace leveliii {
+namespace sci::l3 {
 
 class BackgroundFrameFetcher;
 class FrameStorageManager;
@@ -36,4 +36,4 @@ private:
     std::unique_ptr<AdminAPI> api_;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

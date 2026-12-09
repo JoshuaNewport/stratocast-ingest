@@ -15,7 +15,7 @@
 #include <optional>
 #include <nlohmann/json.hpp>
 #include "sci/core/ThreadPool.h"
-#include "leveliii/BufferPool.h"
+#include "sci/l3/BufferPool.h"
 #include <aws/s3/S3Client.h>
 #include <aws/sqs/SQSClient.h>
 #include <condition_variable>
@@ -23,7 +23,7 @@
 
 using json = nlohmann::json;
 
-namespace leveliii {
+namespace sci::l3 {
 
 class FrameStorageManager;
 
@@ -186,4 +186,4 @@ private:
     void log_error(const std::string& msg) const;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

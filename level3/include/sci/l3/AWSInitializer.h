@@ -3,7 +3,7 @@
 #include <aws/core/Aws.h>
 #include <memory>
 
-namespace leveliii {
+namespace sci::l3 {
 
 /**
  * @class AWSInitializer
@@ -22,4 +22,4 @@ private:
     Aws::SDKOptions options_;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

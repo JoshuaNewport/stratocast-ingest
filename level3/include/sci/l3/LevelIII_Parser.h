@@ -1,12 +1,12 @@
 #pragma once
 
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 #include <iostream>
 #include <memory>
 #include <optional>
 #include <vector>
 
-namespace leveliii {
+namespace sci::l3 {
 
 class Parser {
 public:
@@ -57,4 +57,4 @@ private:
     bool compressed_ = false;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

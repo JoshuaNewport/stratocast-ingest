@@ -1,10 +1,10 @@
 #pragma once
 
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 #include <string>
 #include <memory>
 
-namespace leveliii {
+namespace sci::l3 {
 
 class RdaReader {
 public:
@@ -26,4 +26,4 @@ public:
                                                  const std::string& radar_timestamp);
 };
 
-} // namespace leveliii
+} // namespace sci::l3

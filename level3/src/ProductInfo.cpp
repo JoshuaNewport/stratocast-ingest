@@ -1,7 +1,7 @@
-#include "LevelIII_Types.h"
-#include "leveliii/ProductDatabase.h"
+#include "sci/l3/LevelIII_Types.h"
+#include "sci/l3/ProductDatabase.h"
 
-namespace leveliii {
+namespace sci::l3 {
 
 const char* GetProductName(int16_t code) {
     return ProductDatabase::Instance().GetProductName(code);
@@ -27,4 +27,4 @@ bool IsFeatureProduct(int16_t code) {
     }
 }
 
-} // namespace leveliii
+} // namespace sci::l3

@@ -1,5 +1,5 @@
-#include "leveliii/TerminalUI.h"
-#include "leveliii/BackgroundFrameFetcher.h"
+#include "sci/l3/TerminalUI.h"
+#include "sci/l3/BackgroundFrameFetcher.h"
 #include <iostream>
 #include <iomanip>
 #include <chrono>
@@ -9,7 +9,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-namespace leveliii {
+namespace sci::l3 {
 
 TerminalUI::TerminalUI(std::shared_ptr<BackgroundFrameFetcher> fetcher)
     : fetcher_(fetcher) {}
@@ -160,4 +160,4 @@ std::string TerminalUI::format_time_short(uint64_t timestamp_ns) {
     return std::string(buf);
 }
 
-} // namespace leveliii
+} // namespace sci::l3

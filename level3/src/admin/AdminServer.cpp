@@ -1,11 +1,11 @@
-#include "leveliii/admin/AdminServer.h"
+#include "sci/l3/admin/AdminServer.h"
 #include "sci/core/WebServer.h"
-#include "leveliii/admin/AdminAPI.h"
-#include "leveliii/BackgroundFrameFetcher.h"
-#include "leveliii/FrameStorageManager.h"
+#include "sci/l3/admin/AdminAPI.h"
+#include "sci/l3/BackgroundFrameFetcher.h"
+#include "sci/l3/FrameStorageManager.h"
 #include <iostream>
 
-namespace leveliii {
+namespace sci::l3 {
 
 AdminServer::AdminServer(
     std::shared_ptr<BackgroundFrameFetcher> fetcher,
@@ -51,4 +51,4 @@ void AdminServer::shutdown_all() {
     std::cout << "✅ All services stopped" << std::endl;
 }
 
-} // namespace leveliii
+} // namespace sci::l3

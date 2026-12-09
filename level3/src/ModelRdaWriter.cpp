@@ -1,5 +1,5 @@
-#include "ModelRdaWriter.h"
-#include "leveliii/ProductDatabase.h"
+#include "sci/l3/ModelRdaWriter.h"
+#include "sci/l3/ProductDatabase.h"
 #include <cmath>
 #include <cstring>
 #include <sstream>
@@ -7,7 +7,7 @@
 #include <zlib.h>
 #include <algorithm>
 
-namespace leveliii {
+namespace sci::l3 {
 
 void ModelRdaWriter::QuantizeGrid(const GridData& grid,
                                   uint8_t storage_bits,
@@ -131,4 +131,4 @@ bool ModelRdaWriter::Write(const std::string& filename,
     return written == static_cast<int>(full_buffer.size());
 }
 
-} // namespace leveliii
+} // namespace sci::l3

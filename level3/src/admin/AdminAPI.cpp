@@ -1,12 +1,12 @@
-#include "leveliii/admin/AdminAPI.h"
+#include "sci/l3/admin/AdminAPI.h"
 #include "sci/core/WebServer.h"
-#include "leveliii/BackgroundFrameFetcher.h"
-#include "leveliii/FrameStorageManager.h"
-#include "leveliii/Version.h"
+#include "sci/l3/BackgroundFrameFetcher.h"
+#include "sci/l3/FrameStorageManager.h"
+#include "sci/l3/Version.h"
 #include <chrono>
 #include <ctime>
 
-namespace leveliii {
+namespace sci::l3 {
 
 static auto g_start_time = std::chrono::system_clock::now();
 
@@ -271,4 +271,4 @@ json AdminAPI::handle_post_storage_path(const std::string& body) {
     }
 }
 
-} // namespace leveliii
+} // namespace sci::l3

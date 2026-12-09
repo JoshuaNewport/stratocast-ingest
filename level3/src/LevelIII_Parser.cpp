@@ -1,5 +1,5 @@
-#include "LevelIII_Parser.h"
-#include "leveliii/PacketHandlers.h"
+#include "sci/l3/LevelIII_Parser.h"
+#include "sci/l3/PacketHandlers.h"
 #include <fstream>
 #include <sstream>
 #include <vector>
@@ -20,7 +20,7 @@
 #   include <arpa/inet.h>
 #endif
 
-namespace leveliii {
+namespace sci::l3 {
 
 static bool get_line_ascii(std::istream& is, std::string& line) {
     line.clear();
@@ -1018,4 +1018,4 @@ std::string Parser::FormatTimestamp(uint16_t volume_scan_date, uint32_t volume_s
     return std::string(buffer);
 }
 
-} // namespace leveliii
+} // namespace sci::l3

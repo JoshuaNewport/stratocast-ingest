@@ -1,4 +1,4 @@
-#include "RdaReader.h"
+#include "sci/l3/RdaReader.h"
 #include <fstream>
 #include <sstream>
 #include <cstring>
@@ -9,7 +9,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-namespace leveliii {
+namespace sci::l3 {
 
 bool RdaReader::Read(const std::string& filename, ModelFrame& frame) {
     gzFile file = gzopen(filename.c_str(), "rb");
@@ -414,4 +414,4 @@ ModelFrame* RdaReader::FindAndLoadTemperatureRDA(const std::string& model_data_d
     return nullptr;
 }
 
-} // namespace leveliii
+} // namespace sci::l3

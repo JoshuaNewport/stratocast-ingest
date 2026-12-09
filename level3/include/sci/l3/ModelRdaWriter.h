@@ -1,10 +1,10 @@
 #pragma once
 
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 #include <string>
 #include <vector>
 
-namespace leveliii {
+namespace sci::l3 {
 
 struct GridData {
     std::string station_id;
@@ -49,4 +49,4 @@ private:
                                      uint8_t storage_bits);
 };
 
-} // namespace leveliii
+} // namespace sci::l3

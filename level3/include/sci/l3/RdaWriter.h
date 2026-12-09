@@ -1,10 +1,10 @@
 #pragma once
 
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 #include <string>
 #include <vector>
 
-namespace leveliii {
+namespace sci::l3 {
 
 class RdaWriter {
 public:
@@ -17,4 +17,4 @@ private:
     static std::string CreateMetadataJson(const ModelFrame& frame, uint32_t valid_count);
 };
 
-} // namespace leveliii
+} // namespace sci::l3

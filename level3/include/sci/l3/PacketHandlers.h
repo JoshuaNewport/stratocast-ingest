@@ -1,11 +1,11 @@
 #pragma once
 
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 #include <cstdint>
 #include <iostream>
 #include <memory>
 
-namespace leveliii {
+namespace sci::l3 {
 
 struct PacketContext {
     int16_t product_code;
@@ -86,4 +86,4 @@ private:
     std::vector<std::shared_ptr<PacketHandler>> handlers_;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

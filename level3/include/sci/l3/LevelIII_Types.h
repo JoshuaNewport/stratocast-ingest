@@ -6,7 +6,7 @@
 #include <vector>
 #include <chrono>
 
-namespace leveliii {
+namespace sci::l3 {
 
 enum class PacketCode : uint16_t {
     TextNoValue = 1,
@@ -291,4 +291,4 @@ const char* GetProductStorageCategory(int16_t code);
 // radial or raster data grid. These need the FeatureFrame parsing/storage path.
 bool IsFeatureProduct(int16_t code);
 
-} // namespace leveliii
+} // namespace sci::l3

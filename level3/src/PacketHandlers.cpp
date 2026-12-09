@@ -1,11 +1,11 @@
-#include "leveliii/PacketHandlers.h"
+#include "sci/l3/PacketHandlers.h"
 #include <netinet/in.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
 
-namespace leveliii {
+namespace sci::l3 {
 
 namespace {
 
@@ -695,4 +695,4 @@ bool PacketHandlerRegistry::ParsePacket(std::istream& is, uint16_t packet_code,
     return false;
 }
 
-} // namespace leveliii
+} // namespace sci::l3

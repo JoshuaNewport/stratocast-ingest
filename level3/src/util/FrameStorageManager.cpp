@@ -1,8 +1,8 @@
-#include "leveliii/FrameStorageManager.h"
+#include "sci/l3/FrameStorageManager.h"
 #include "sci/core/AtomicFile.h"
 #include "sci/core/ZlibUtils.h"
-#include "leveliii/ProductDatabase.h"
-#include "RdaWriter.h"
+#include "sci/l3/ProductDatabase.h"
+#include "sci/l3/RdaWriter.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -11,7 +11,7 @@
 #include <cstring>
 #include <mutex>
 
-namespace leveliii {
+namespace sci::l3 {
 
 namespace {
     bool VERBOSE_LOGGING = false;
@@ -837,4 +837,4 @@ int FrameStorageManager::get_frame_count() const {
     return total_frame_count_.load();
 }
 
-} // namespace leveliii
+} // namespace sci::l3

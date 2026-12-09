@@ -1,6 +1,6 @@
-#include "leveliii/ProductDatabase.h"
+#include "sci/l3/ProductDatabase.h"
 
-namespace leveliii {
+namespace sci::l3 {
 
 ProductDatabase& ProductDatabase::Instance() {
     static ProductDatabase instance;
@@ -156,4 +156,4 @@ std::vector<std::string> ProductDatabase::GetAllAwipsNames() const {
     return names;
 }
 
-} // namespace leveliii
+} // namespace sci::l3

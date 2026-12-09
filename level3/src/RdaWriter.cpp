@@ -1,5 +1,5 @@
-#include "RdaWriter.h"
-#include "leveliii/ProductDatabase.h"
+#include "sci/l3/RdaWriter.h"
+#include "sci/l3/ProductDatabase.h"
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <sstream>
@@ -9,7 +9,7 @@
 #include <cstring>
 #include <zlib.h>
 
-namespace leveliii {
+namespace sci::l3 {
 
 struct QuantRange {
     float min;
@@ -350,4 +350,4 @@ std::string RdaWriter::CreateMetadataJson(const ModelFrame& frame, uint32_t vali
     return ss.str();
 }
 
-} // namespace leveliii
+} // namespace sci::l3

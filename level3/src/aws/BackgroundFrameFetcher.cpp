@@ -1,10 +1,10 @@
-#include "leveliii/BackgroundFrameFetcher.h"
-#include "LevelIII_Parser.h"
-#include "leveliii/FrameStorageManager.h"
-#include "leveliii/ProductDatabase.h"
-#include "leveliii/BufferPool.h"
-#include "RdaReader.h"
-#include "RdaWriter.h"
+#include "sci/l3/BackgroundFrameFetcher.h"
+#include "sci/l3/LevelIII_Parser.h"
+#include "sci/l3/FrameStorageManager.h"
+#include "sci/l3/ProductDatabase.h"
+#include "sci/l3/BufferPool.h"
+#include "sci/l3/RdaReader.h"
+#include "sci/l3/RdaWriter.h"
 #include <aws/s3/S3Client.h>
 #include <aws/s3/model/ListObjectsV2Request.h>
 #include <aws/s3/model/GetObjectRequest.h>
@@ -27,7 +27,7 @@
 #include <map>
 #include <mutex>
 
-namespace leveliii {
+namespace sci::l3 {
 
 static const char* NEXRAD_LEVEL3_BUCKET = "unidata-nexrad-level3";
 
@@ -1779,4 +1779,4 @@ void BackgroundFrameFetcher::set_config(const FrameFetcherConfig& config) {
     save_config();
 }
 
-} // namespace leveliii
+} // namespace sci::l3

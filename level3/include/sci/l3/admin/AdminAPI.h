@@ -8,7 +8,7 @@ using json = nlohmann::json;
 
 namespace sci::core { class WebServer; }
 
-namespace leveliii {
+namespace sci::l3 {
 
 class BackgroundFrameFetcher;
 class FrameStorageManager;
@@ -38,4 +38,4 @@ private:
     json handle_post_resume();
 };
 
-} // namespace leveliii
+} // namespace sci::l3

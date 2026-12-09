@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace leveliii {
+namespace sci::l3 {
 
 struct ProductInfo {
     int16_t code;
@@ -48,4 +48,4 @@ private:
     std::unordered_map<std::string, int16_t> awips_to_code_;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

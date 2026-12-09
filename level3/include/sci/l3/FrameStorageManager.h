@@ -12,12 +12,12 @@
 #include <atomic>
 #include <condition_variable>
 #include <sqlite3.h>
-#include "LevelIII_Types.h"
+#include "sci/l3/LevelIII_Types.h"
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-namespace leveliii {
+namespace sci::l3 {
 
 struct AsyncWriteTask {
     enum Type {
@@ -203,4 +203,4 @@ private:
     ) const;
 };
 
-} // namespace leveliii
+} // namespace sci::l3

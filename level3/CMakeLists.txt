@@ -14,7 +14,7 @@ add_library(sci_l3 STATIC
     src/RdaWriter.cpp
     src/RdaReader.cpp
     src/ModelRdaWriter.cpp
-    src/leveliii/ProductDatabase.cpp
+    src/ProductDatabase.cpp
     # Storage and utilities
     src/util/FrameStorageManager.cpp
     src/util/BufferPool.cpp

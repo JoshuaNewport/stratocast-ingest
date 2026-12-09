@@ -1,7 +1,7 @@
-#include "leveliii/AWSInitializer.h"
+#include "sci/l3/AWSInitializer.h"
 #include <iostream>
 
-namespace leveliii {
+namespace sci::l3 {
 
 AWSInitializer::AWSInitializer() {
     options_.loggingOptions.logLevel = Aws::Utils::Logging::LogLevel::Off;
@@ -14,4 +14,4 @@ AWSInitializer::~AWSInitializer() {
     std::cout << "✅ AWS SDK Shutdown." << std::endl;
 }
 
-} // namespace leveliii
+} // namespace sci::l3

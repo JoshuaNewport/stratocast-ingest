@@ -1,6 +1,6 @@
-#include "leveliii/BufferPool.h"
+#include "sci/l3/BufferPool.h"
 
-namespace leveliii {
+namespace sci::l3 {
 
 BufferPool::BufferPool(size_t num_buffers, size_t buffer_size) : buffer_size_(buffer_size) {
     for (size_t i = 0; i < num_buffers; ++i) {
@@ -56,4 +56,4 @@ void BufferPool::shutdown() {
     cv_.notify_all();
 }
 
-} // namespace leveliii
+} // namespace sci::l3

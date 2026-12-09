@@ -5,7 +5,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 
-namespace leveliii {
+namespace sci::l3 {
 
 class BackgroundFrameFetcher;
 
@@ -23,4 +23,4 @@ private:
     std::string format_time_short(uint64_t timestamp);
 };
 
-} // namespace leveliii
+} // namespace sci::l3

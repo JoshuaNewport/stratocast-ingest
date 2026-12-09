@@ -9,7 +9,7 @@
 #include <condition_variable>
 #include <iostream>
 
-namespace leveliii {
+namespace sci::l3 {
 
 class BufferPool {
 public:
@@ -83,4 +83,4 @@ private:
     std::vector<uint8_t>* buffer_;
 };
 
-} // namespace leveliii
+} // namespace sci::l3
