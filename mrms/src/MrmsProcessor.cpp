@@ -365,7 +365,7 @@ void printUsage(const char* program) {
         << "  --grid-step-deg DEG   Cartesian grid spacing (default: 0.02)\n"
         << "  --polar               Use polar RDA output instead of Cartesian\n"
         << "  --no-hrrr             Disable the real HRRR categorical overlay extension\n"
-        << "  --hrrr-only           Keep only real HRRR classes (same as MRMS_HRRR_ONLY=1)\n"
+        << "  --hrrr-only           Keep only real HRRR classes (same as SC_MRMS_HRRR_ONLY=1)\n"
         << "  --center-lat DEG      Polar center latitude (default: 39.5)\n"
         << "  --center-lon DEG      Polar center longitude (default: -98.5)\n"
         << "  --rays N              Reflectivity ray count, polar only (default: 1440)\n"
