@@ -14,7 +14,7 @@
 #include <list>
 #include <optional>
 #include <nlohmann/json.hpp>
-#include "leveliii/ThreadPool.h"
+#include "sci/core/ThreadPool.h"
 #include "leveliii/BufferPool.h"
 #include <aws/s3/S3Client.h>
 #include <aws/sqs/SQSClient.h>
@@ -97,8 +97,8 @@ public:
 private:
     std::shared_ptr<FrameStorageManager> storage_;
     FrameFetcherConfig config_;
-    std::shared_ptr<ThreadPool> thread_pool_;
-    std::shared_ptr<ThreadPool> discovery_pool_;
+    std::shared_ptr<sci::core::ThreadPool> thread_pool_;
+    std::shared_ptr<sci::core::ThreadPool> discovery_pool_;
     std::shared_ptr<BufferPool> buffer_pool_;
     std::unique_ptr<Aws::S3::S3Client> s3_client_;
     // Dedicated client for discovery listings so polling can never starve

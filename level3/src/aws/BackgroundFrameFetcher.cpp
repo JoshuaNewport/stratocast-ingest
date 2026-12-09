@@ -603,9 +603,9 @@ BackgroundFrameFetcher::BackgroundFrameFetcher(
     // every fetch worker holds one while parsing.
     size_t buffer_count = std::max<size_t>(16, config_.thread_pool_size * 2);
     buffer_pool_ = std::make_shared<BufferPool>(buffer_count, 4 * 1024 * 1024);
-    thread_pool_ = std::make_shared<ThreadPool>(config_.thread_pool_size, 0);
+    thread_pool_ = std::make_shared<sci::core::ThreadPool>(config_.thread_pool_size, 0);
     // Fixed-size discovery pool replaces per-station-product std::async thread churn.
-    discovery_pool_ = std::make_shared<ThreadPool>(
+    discovery_pool_ = std::make_shared<sci::core::ThreadPool>(
         std::max<size_t>(1, config_.max_concurrent_discoveries), 0);
 
     if (config_.use_sqs) {

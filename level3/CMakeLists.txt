@@ -16,8 +16,6 @@ add_library(sci_l3 STATIC
     src/ModelRdaWriter.cpp
     src/leveliii/ProductDatabase.cpp
     # Storage and utilities
-    src/util/ThreadPool.cpp
-    src/util/ZlibUtils.cpp
     src/util/FrameStorageManager.cpp
     src/util/BufferPool.cpp
     # AWS fetching
@@ -26,7 +24,6 @@ add_library(sci_l3 STATIC
     # Admin API and terminal UI
     src/admin/AdminAPI.cpp
     src/admin/AdminServer.cpp
-    src/admin/WebServer.cpp
     src/TerminalUI.cpp
 )
 add_library(sci::l3 ALIAS sci_l3)
@@ -46,7 +43,6 @@ target_link_libraries(sci_l3
         ZLIB::ZLIB
         BZip2::BZip2
         ${SCI_SQLITE3_TARGET}
-        sci_httplib
 )
 if(TARGET nlohmann_json::nlohmann_json)
     target_link_libraries(sci_l3 PUBLIC nlohmann_json::nlohmann_json)

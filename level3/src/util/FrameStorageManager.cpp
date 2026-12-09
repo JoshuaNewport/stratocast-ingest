@@ -1,5 +1,6 @@
 #include "leveliii/FrameStorageManager.h"
-#include "leveliii/ZlibUtils.h"
+#include "sci/core/AtomicFile.h"
+#include "sci/core/ZlibUtils.h"
 #include "leveliii/ProductDatabase.h"
 #include "RdaWriter.h"
 #include <iostream>
@@ -366,7 +367,7 @@ bool FrameStorageManager::save_frame_bitmask(const std::string& station, int16_t
         uncompressed.insert(uncompressed.end(), values8.begin(), values8.end());
     }
 
-    auto compressed = ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
+    auto compressed = sci::core::ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
     if (compressed.empty()) return false;
 
     std::string file_path = get_frame_path(station, product_code, product_name, timestamp, elevation);
@@ -439,21 +440,16 @@ bool FrameStorageManager::save_precipitation_type_frame(const RadarFrame& frame,
     elev << std::fixed << std::setprecision(1) << frame.elevation;
     const std::string filename = elev.str() + ".RDA";
     const fs::path final_path = fs::path(dir) / filename;
-    const fs::path temp_path = fs::path(dir) / (filename + ".tmp");
 
     std::error_code ec;
     const bool existed = fs::exists(final_path, ec);
     const size_t old_size = existed ? fs::file_size(final_path, ec) : 0;
-    if (!RdaWriter::Write(temp_path.string(), frame)) {
-        log_error("Failed to write precipitation type frame: " + temp_path.string());
-        return false;
-    }
-    fs::rename(temp_path, final_path, ec);
-    if (ec) {
+    std::string publish_error;
+    if (!sci::core::atomic_publish(final_path, [&frame](const fs::path& temp_path) {
+            return RdaWriter::Write(temp_path.string(), frame);
+        }, &publish_error)) {
         log_error("Failed to publish precipitation type frame " + final_path.string() +
-                  ": " + ec.message());
-        std::error_code remove_ec;
-        fs::remove(temp_path, remove_ec);
+                  ": " + publish_error);
         return false;
     }
 
@@ -589,7 +585,7 @@ bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, in
         uncompressed.insert(uncompressed.end(), values8.begin(), values8.end());
     }
 
-    auto compressed = ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
+    auto compressed = sci::core::ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
     if (compressed.empty()) return false;
 
     std::string file_path = dir + "/volumetric.RDA";

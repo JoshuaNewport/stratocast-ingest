@@ -6,9 +6,10 @@
 
 using json = nlohmann::json;
 
+namespace sci::core { class WebServer; }
+
 namespace leveliii {
 
-class WebServer;
 class BackgroundFrameFetcher;
 class FrameStorageManager;
 
@@ -19,7 +20,7 @@ public:
         std::shared_ptr<FrameStorageManager> storage = nullptr
     );
 
-    void register_routes(WebServer& server);
+    void register_routes(sci::core::WebServer& server);
 
 private:
     std::shared_ptr<BackgroundFrameFetcher> fetcher_;

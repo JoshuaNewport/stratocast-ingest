@@ -1,5 +1,5 @@
 #include "leveliii/admin/AdminServer.h"
-#include "leveliii/admin/WebServer.h"
+#include "sci/core/WebServer.h"
 #include "leveliii/admin/AdminAPI.h"
 #include "leveliii/BackgroundFrameFetcher.h"
 #include "leveliii/FrameStorageManager.h"
@@ -21,7 +21,8 @@ void AdminServer::start() {
     if (is_running_) return;
 
     is_running_ = true;
-    web_server_ = std::make_unique<WebServer>("0.0.0.0", port_);
+    web_server_ = std::make_unique<sci::core::WebServer>(
+        "0.0.0.0", port_, sci::core::WebServer::ParamMode::LastSegment);
     api_ = std::make_unique<AdminAPI>(fetcher_, storage_);
     
     api_->register_routes(*web_server_);

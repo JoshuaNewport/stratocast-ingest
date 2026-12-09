@@ -4,11 +4,12 @@
 #include <memory>
 #include <atomic>
 
+namespace sci::core { class WebServer; }
+
 namespace leveliii {
 
 class BackgroundFrameFetcher;
 class FrameStorageManager;
-class WebServer;
 class AdminAPI;
 
 class AdminServer {
@@ -31,7 +32,7 @@ private:
     std::shared_ptr<FrameStorageManager> storage_;
     int port_;
     std::atomic<bool> is_running_{false};
-    std::unique_ptr<WebServer> web_server_;
+    std::unique_ptr<sci::core::WebServer> web_server_;
     std::unique_ptr<AdminAPI> api_;
 };
 
