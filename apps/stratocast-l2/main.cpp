@@ -49,6 +49,8 @@ int main(int argc, char* argv[]) {
     bool save_individual_tilts = true;
     bool save_volumetric = true;
     std::string cmd_data_dir;
+    int port = 13480;
+    std::string admin_bind = "127.0.0.1";
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -64,6 +66,10 @@ int main(int argc, char* argv[]) {
             cmd_threads = std::stoi(argv[++i]);
         } else if (arg == "--data-dir" && i + 1 < argc) {
             cmd_data_dir = argv[++i];
+        } else if (arg == "--port" && i + 1 < argc) {
+            port = std::stoi(argv[++i]);
+        } else if (arg == "--admin-bind" && i + 1 < argc) {
+            admin_bind = argv[++i];
         } else if (arg == "--buffer-count" && i + 1 < argc) {
             cmd_buffer_count = std::stoi(argv[++i]);
         } else if (arg == "--buffer-size" && i + 1 < argc) {
@@ -72,6 +78,8 @@ int main(int argc, char* argv[]) {
             std::cout << "Usage: " << argv[0] << " [options]\n"
                       << "Options:\n"
                       << "  --no-http              Disable HTTP admin server\n"
+                      << "  --port N            Port for HTTP admin server (default: 13480)\n"
+                      << "  --admin-bind ADDR   Address the admin server binds (default: 127.0.0.1)\n"
                       << "  --catchup        Enables catch-up of historical frames on startup\n"
                       << "  --no-individual-tilts Disable saving individual tilt files\n"
                       << "  --no-volumetric     Disable saving volumetric files\n"
@@ -185,9 +193,8 @@ int main(int argc, char* argv[]) {
 
         std::shared_ptr<AdminServer> admin_server;
         if (use_http) {
-            admin_server = std::make_shared<AdminServer>(frame_fetcher, storage_manager, 13480);
+            admin_server = std::make_shared<AdminServer>(frame_fetcher, storage_manager, port, admin_bind);
             admin_server->start();
-            std::cout << "✓ Admin panel started on http://localhost:13480" << std::endl;
         }
 
         std::thread aws_init_thread([]() {

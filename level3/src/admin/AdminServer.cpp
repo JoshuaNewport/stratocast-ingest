@@ -10,8 +10,9 @@ namespace sci::l3 {
 AdminServer::AdminServer(
     std::shared_ptr<BackgroundFrameFetcher> fetcher,
     std::shared_ptr<FrameStorageManager> storage,
-    int port
-) : fetcher_(fetcher), storage_(storage), port_(port) {}
+    int port,
+    const std::string& bind_host
+) : fetcher_(fetcher), storage_(storage), port_(port), bind_host_(bind_host) {}
 
 AdminServer::~AdminServer() {
     stop();
@@ -22,13 +23,13 @@ void AdminServer::start() {
 
     is_running_ = true;
     web_server_ = std::make_unique<sci::core::WebServer>(
-        "0.0.0.0", port_, sci::core::WebServer::ParamMode::LastSegment);
+        bind_host_, port_, sci::core::WebServer::ParamMode::LastSegment);
     api_ = std::make_unique<AdminAPI>(fetcher_, storage_);
     
     api_->register_routes(*web_server_);
     
     web_server_->start();
-    std::cout << "📊 Admin panel started on http://localhost:" << port_ << std::endl;
+    std::cout << "📊 Admin panel started on http://" << bind_host_ << ":" << port_ << std::endl;
 }
 
 void AdminServer::stop() {

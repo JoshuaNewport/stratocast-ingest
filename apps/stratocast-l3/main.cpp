@@ -38,6 +38,7 @@ int main(int argc, char* argv[]) {
     std::string cmd_data_dir;
     std::string cmd_mrms_data_dir;
     int port = 13481;
+    std::string admin_bind = "127.0.0.1";
     uint8_t storage_bits = 8;
 
     for (int i = 1; i < argc; ++i) {
@@ -54,6 +55,8 @@ int main(int argc, char* argv[]) {
             cmd_mrms_data_dir = argv[++i];
         } else if (arg == "--port" && i + 1 < argc) {
             port = std::stoi(argv[++i]);
+        } else if (arg == "--admin-bind" && i + 1 < argc) {
+            admin_bind = argv[++i];
         } else if (arg == "--bits" && i + 1 < argc) {
             storage_bits = static_cast<uint8_t>(std::stoi(argv[++i]));
         } else if (arg == "--model-dir" && i + 1 < argc) {
@@ -66,6 +69,7 @@ int main(int argc, char* argv[]) {
                       << "Options:\n"
                       << "  --no-http              Disable HTTP admin server\n"
                       << "  --port N               Port for HTTP admin server (default: 13481)\n"
+                      << "  --admin-bind ADDR      Address the admin server binds (default: 127.0.0.1)\n"
                       << "  --threads N            Number of worker threads\n"
                       << "  --data-dir PATH        Directory where Level III data will be stored\n"
                       << "                         (default: $SC_DATA_ROOT/l3, SC_DATA_ROOT=/srv/stratocast/data)\n"
@@ -152,9 +156,9 @@ int main(int argc, char* argv[]) {
 
         std::shared_ptr<AdminServer> admin_server;
         if (use_http) {
-            std::cout << "🌐 Starting Admin Server on port " << port << "..." << std::endl;
+            std::cout << "🌐 Starting Admin Server on " << admin_bind << ":" << port << "..." << std::endl;
             std::cout.flush();
-            admin_server = std::make_shared<AdminServer>(frame_fetcher, storage_manager, port);
+            admin_server = std::make_shared<AdminServer>(frame_fetcher, storage_manager, port, admin_bind);
             std::cout << "✅ AdminServer instance created" << std::endl;
             std::cout.flush();
             admin_server->start();

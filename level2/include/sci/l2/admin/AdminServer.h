@@ -30,7 +30,8 @@ public:
     explicit AdminServer(
         std::shared_ptr<BackgroundFrameFetcher> fetcher = nullptr,
         std::shared_ptr<FrameStorageManager> storage = nullptr,
-        int port = 13480
+        int port = 13480,
+        const std::string& bind_host = "127.0.0.1"
     );
 
     ~AdminServer();
@@ -44,6 +45,7 @@ private:
     std::shared_ptr<BackgroundFrameFetcher> fetcher_;
     std::shared_ptr<FrameStorageManager> storage_;
     int port_;
+    std::string bind_host_;
     std::atomic<bool> is_running_{false};
     std::unique_ptr<sci::core::WebServer> web_server_;
     std::unique_ptr<AdminAPI> api_;
