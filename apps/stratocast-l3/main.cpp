@@ -16,6 +16,7 @@
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
 #include "sci/core/DataRoot.h"
+#include "sci/core/Env.h"
 
 namespace sci::l3 {
 
@@ -113,17 +114,17 @@ int main(int argc, char* argv[]) {
         fetcher_config.storage_bits = storage_bits;
         fetcher_config.mrms_data_dir = mrms_data_path;
 
-        const char* env_queue = std::getenv("NEXRAD_SQS_QUEUE_URL");
+        const char* env_queue = sci::core::getenv_compat("SC_L3_SQS_QUEUE_URL", "NEXRAD_SQS_QUEUE_URL");
         if (env_queue && std::strlen(env_queue) > 0) {
             fetcher_config.use_sqs = true;
             fetcher_config.sqs_queue_url = env_queue;
-            const char* env_region = std::getenv("NEXRAD_AWS_REGION");
+            const char* env_region = sci::core::getenv_compat("SC_L3_AWS_REGION", "NEXRAD_AWS_REGION");
             if (env_region && std::strlen(env_region) > 0) {
                 fetcher_config.aws_region = env_region;
             }
         }
 
-        const char* env_stations = std::getenv("NEXRAD_MONITORED_STATIONS");
+        const char* env_stations = sci::core::getenv_compat("SC_L3_MONITORED_STATIONS", "NEXRAD_MONITORED_STATIONS");
         if (env_stations) {
             std::string stations_str(env_stations);
             fetcher_config.monitored_stations.clear();

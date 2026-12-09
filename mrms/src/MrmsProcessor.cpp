@@ -8,6 +8,7 @@
 
 #include "sci/mrms/MrmsProcessor.h"
 #include "sci/core/DataRoot.h"
+#include "sci/core/Env.h"
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
 #include "sci/l3/LevelIII_Types.h"
@@ -43,6 +44,14 @@ namespace sci::mrms {
 using namespace sci::l3;
 
 namespace {
+
+// Every MRMS tuning variable is read as SC_MRMS_<NAME>; the pre-merge name
+// MRMS_<NAME> still works as a deprecated fallback. Callers pass the legacy
+// name so the many A/B switches below keep their documented spelling.
+const char* mrmsEnv(const char* legacyName) {
+    const std::string name = std::string("SC_") + legacyName;
+    return sci::core::getenv_compat(name.c_str(), legacyName);
+}
 
 constexpr const char* kStation = "MRMS";
 // Use the national raw composite (max-reflectivity) product. The old
@@ -1621,7 +1630,7 @@ bool decodeHrrrPressureProfile(const std::string& grib, const GribGrid& grid,
 
 bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
                                  HrrrProfile& out) {
-    if (std::getenv("MRMS_SKIP_HRRR_PROFILE") != nullptr) return false;
+    if (mrmsEnv("MRMS_SKIP_HRRR_PROFILE") != nullptr) return false;
 
     std::tm tm{};
     gmtime_r(&target, &tm);
@@ -1702,7 +1711,7 @@ bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
 // transfer small enough for the normal two-minute MRMS cadence.
 bool fetchHrrrTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
                     bool enabled, HrrrTypes& out, HrrrProfile& profile) {
-    if (!enabled || std::getenv("MRMS_SKIP_HRRR") != nullptr) return false;
+    if (!enabled || mrmsEnv("MRMS_SKIP_HRRR") != nullptr) return false;
 
     std::time_t target = 0;
     if (!parseTimestamp(mrmsTimestamp, target)) {
@@ -1839,7 +1848,7 @@ struct MetarTypeGrid {
 };
 
 bool envFlagEnabled(const char* name, bool fallback) {
-    const char* value = std::getenv(name);
+    const char* value = mrmsEnv(name);
     if (value == nullptr || *value == '\0') return fallback;
     return std::strcmp(value, "0") != 0 && std::strcmp(value, "off") != 0 &&
            std::strcmp(value, "OFF") != 0 && std::strcmp(value, "Off") != 0 &&
@@ -1872,7 +1881,7 @@ bool hrrrAuthoritativeEnabled() {
 // an optional stricter experiment and can discard real isolated snow.
 int hrrrAuthoritativeSnowBlockMin() {
     const char* value =
-        std::getenv("MRMS_HRRR_AUTHORITATIVE_SNOW_BLOCK_MIN");
+        mrmsEnv("MRMS_HRRR_AUTHORITATIVE_SNOW_BLOCK_MIN");
     if (value == nullptr || *value == '\0') return 1;
     char* end = nullptr;
     const long parsed = std::strtol(value, &end, 10);
@@ -1885,7 +1894,7 @@ int hrrrAuthoritativeSnowBlockMin() {
 // snow classes over rain. 0 disables range fill and keeps only direct HRRR
 // categorical cells.
 long hrrrAuthoritativeCoverageCells() {
-    const char* value = std::getenv("MRMS_HRRR_AUTH_COVERAGE_CELLS");
+    const char* value = mrmsEnv("MRMS_HRRR_AUTH_COVERAGE_CELLS");
     if (value == nullptr || *value == '\0') return 25;
     char* end = nullptr;
     const long parsed = std::strtol(value, &end, 10);
@@ -1897,7 +1906,7 @@ long hrrrAuthoritativeCoverageCells() {
 // above the station. 300 m keeps valley stations from vetoing snow over nearby
 // mountains; 0 disables all elevation handling, including lapse adjustment.
 int metarElevationMatchMaxM() {
-    const char* value = std::getenv("MRMS_METAR_ELEVATION_MATCH_M");
+    const char* value = mrmsEnv("MRMS_METAR_ELEVATION_MATCH_M");
     if (value == nullptr || *value == '\0') return kDefaultMetarElevationMatchM;
     char* end = nullptr;
     const long parsed = std::strtol(value, &end, 10);
@@ -1910,7 +1919,7 @@ int metarElevationMatchMaxM() {
 // Grid-cell radius for METAR temperature fact-checks. 0 disables the fact-check
 // while leaving present-weather votes intact.
 int metarFactCheckMaxCells() {
-    const char* value = std::getenv("MRMS_METAR_FACTCHECK_MAX_CELLS");
+    const char* value = mrmsEnv("MRMS_METAR_FACTCHECK_MAX_CELLS");
     if (value == nullptr || *value == '\0') return kDefaultMetarFactCheckCells;
     char* end = nullptr;
     const long parsed = std::strtol(value, &end, 10);
@@ -2043,7 +2052,7 @@ bool fetchMetarTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
         kMetarTempBandUnknown);
     out.voteWeight.assign(
         static_cast<size_t>(grid.ni) * static_cast<size_t>(grid.nj), 0);
-    if (std::getenv("MRMS_SKIP_METAR") != nullptr) return false;
+    if (mrmsEnv("MRMS_SKIP_METAR") != nullptr) return false;
 
     std::time_t target = 0;
     if (!parseTimestamp(mrmsTimestamp, target)) {
@@ -2424,7 +2433,7 @@ struct SnowCorrectionThresholds {
 // with a narrow real-class check instead of losing them. Enabled by default;
 // MRMS_PRECIP_2X2_SNOW=0 restores the old nearest/top-left behavior for A/B.
 bool precipSnowRecoveryEnabled() {
-    const char* value = std::getenv("MRMS_PRECIP_2X2_SNOW");
+    const char* value = mrmsEnv("MRMS_PRECIP_2X2_SNOW");
     return value == nullptr || (std::strcmp(value, "0") != 0 &&
                                 std::strcmp(value, "off") != 0 &&
                                 std::strcmp(value, "OFF") != 0);
@@ -2433,7 +2442,7 @@ bool precipSnowRecoveryEnabled() {
 SnowCorrectionThresholds snowCorrectionThresholdsFromEnv() {
     SnowCorrectionThresholds thresholds;
     auto read = [](const char* name, double fallback, double low, double high) {
-        const char* value = std::getenv(name);
+        const char* value = mrmsEnv(name);
         if (value == nullptr || *value == '\0') return fallback;
         char* end = nullptr;
         const double parsed = std::strtod(value, &end);
@@ -2505,25 +2514,25 @@ bool mergeHrrrTypes(GribData& precip, const HrrrTypes& hrrr,
         return false;
     }
     auto envOff = [](const char* name) {
-        const char* value = std::getenv(name);
+        const char* value = mrmsEnv(name);
         return value != nullptr &&
                (std::strcmp(value, "0") == 0 || std::strcmp(value, "off") == 0 ||
                 std::strcmp(value, "OFF") == 0);
     };
     auto envEnabled = [&envOff](const char* name, bool fallback) {
-        const char* value = std::getenv(name);
+        const char* value = mrmsEnv(name);
         if (value == nullptr || *value == '\0') return fallback;
         return !envOff(name);
     };
     const bool profileAvailable = profile.valid();
     const bool restoreBoth =
-        std::getenv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
+        mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
     const bool allowRainFill =
         restoreBoth || envEnabled("MRMS_HRRR_RAIN_FILL", kDefaultHrrrRainFill);
     // MRMS_HRRR_SNOW_FILL=1 restores the old snow-only fill for A/B tests.
     const bool allowSnowFill =
         restoreBoth || kDefaultHrrrSnowFill ||
-        std::getenv("MRMS_HRRR_SNOW_FILL") != nullptr;
+        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
     const bool allowSnowCorrection = !envOff("MRMS_HRRR_SNOW_CORRECTION");
     // Default final behavior observed in the A/B cycles. Setting 0 restores
     // the old snow-correction path that could relabel MRMS rain as snow.
@@ -2642,22 +2651,22 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
     }
 
     auto envOff = [](const char* name) {
-        const char* value = std::getenv(name);
+        const char* value = mrmsEnv(name);
         return value != nullptr &&
                (std::strcmp(value, "0") == 0 || std::strcmp(value, "off") == 0 ||
                 std::strcmp(value, "OFF") == 0);
     };
     auto envEnabled = [&envOff](const char* name, bool fallback) {
-        const char* value = std::getenv(name);
+        const char* value = mrmsEnv(name);
         if (value == nullptr || *value == '\0') return fallback;
         return !envOff(name);
     };
-    const bool restoreBoth = std::getenv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
+    const bool restoreBoth = mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
     const bool allowRainFill =
         restoreBoth || envEnabled("MRMS_HRRR_RAIN_FILL", kDefaultHrrrRainFill);
     const bool allowSnowFill =
         restoreBoth || kDefaultHrrrSnowFill ||
-        std::getenv("MRMS_HRRR_SNOW_FILL") != nullptr;
+        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
     const bool allowSnowCorrection = !envOff("MRMS_HRRR_SNOW_CORRECTION");
     const bool snowFillOnly = envEnabled("MRMS_HRRR_SNOW_FILL_ONLY", true);
     const bool hrrrOnly = hrrrOnlyEnabled();
@@ -2674,7 +2683,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
     constexpr uint8_t kSourceNone = 3;
     const long snowSupportRadius = []() -> long {
         const char* value =
-            std::getenv("MRMS_CONSENSUS_SNOW_SUPPORT_CELLS");
+            mrmsEnv("MRMS_CONSENSUS_SNOW_SUPPORT_CELLS");
         if (value == nullptr || *value == '\0') return 25;
         char* end = nullptr;
         const long parsed = std::strtol(value, &end, 10);
@@ -2683,7 +2692,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
     }();
     const uint16_t snowSupportMinCells = []() -> uint16_t {
         const char* value =
-            std::getenv("MRMS_CONSENSUS_SNOW_SUPPORT_MIN_CELLS");
+            mrmsEnv("MRMS_CONSENSUS_SNOW_SUPPORT_MIN_CELLS");
         if (value == nullptr || *value == '\0') return 200;
         char* end = nullptr;
         const long parsed = std::strtol(value, &end, 10);
@@ -4253,7 +4262,7 @@ int run(int argc, char** argv) {
         return 1;
     }
 
-    const bool verbose = std::getenv("MRMS_VERBOSE") != nullptr;
+    const bool verbose = mrmsEnv("MRMS_VERBOSE") != nullptr;
     (void)verbose;
 
     std::string geometryInfo;
@@ -4272,15 +4281,15 @@ int run(int argc, char** argv) {
                        " (polar)";
     }
     const bool hrrrEffective =
-        options.useHrrr && std::getenv("MRMS_SKIP_HRRR") == nullptr;
-    const char* snowCorrectionEnv = std::getenv("MRMS_HRRR_SNOW_CORRECTION");
+        options.useHrrr && mrmsEnv("MRMS_SKIP_HRRR") == nullptr;
+    const char* snowCorrectionEnv = mrmsEnv("MRMS_HRRR_SNOW_CORRECTION");
     const bool snowCorrection = snowCorrectionEnv == nullptr ||
                                 (std::strcmp(snowCorrectionEnv, "0") != 0 &&
                                  std::strcmp(snowCorrectionEnv, "off") != 0 &&
                                  std::strcmp(snowCorrectionEnv, "OFF") != 0);
     const bool snowFillAB =
-        std::getenv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr ||
-        std::getenv("MRMS_HRRR_SNOW_FILL") != nullptr;
+        mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr ||
+        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
     logInfo("MRMS processor starting data-dir=" + options.dataDir.string() +
             " center=" + std::to_string(options.centerLat) + "," +
             std::to_string(options.centerLon) + geometryInfo +
@@ -4308,8 +4317,8 @@ int run(int argc, char** argv) {
             std::to_string(hrrrAuthoritativeCoverageCells()) +
             " snow-downsample-recovery=" +
             (precipSnowRecoveryEnabled() ? "on" : "off") +
-            (std::getenv("MRMS_SKIP_HRRR") != nullptr ? " (MRMS_SKIP_HRRR)" : "") +
-            (std::getenv("MRMS_SKIP_METAR") != nullptr ? " (MRMS_SKIP_METAR)" : ""));
+            (mrmsEnv("MRMS_SKIP_HRRR") != nullptr ? " (MRMS_SKIP_HRRR)" : "") +
+            (mrmsEnv("MRMS_SKIP_METAR") != nullptr ? " (MRMS_SKIP_METAR)" : ""));
 
     int result = 0;
     if (options.once) {

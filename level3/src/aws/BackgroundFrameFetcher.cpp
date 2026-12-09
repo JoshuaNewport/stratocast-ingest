@@ -1,4 +1,5 @@
 #include "sci/l3/BackgroundFrameFetcher.h"
+#include "sci/core/Env.h"
 #include "sci/l3/LevelIII_Parser.h"
 #include "sci/l3/FrameStorageManager.h"
 #include "sci/l3/ProductDatabase.h"
@@ -425,7 +426,7 @@ bool generateSingleSitePrecipType(FrameStorageManager& storage,
                                   const RadarFrame& reflectivity,
                                   const std::string& station,
                                   const std::string& timestamp) {
-    const char* disabled = std::getenv("MRMS_SINGLE_SITE_PRECIP_TYPE");
+    const char* disabled = sci::core::getenv_compat("SC_L3_SINGLE_SITE_PRECIP_TYPE", "MRMS_SINGLE_SITE_PRECIP_TYPE");
     if (disabled != nullptr && std::strcmp(disabled, "0") == 0) {
         return false;
     }
@@ -441,7 +442,7 @@ bool generateSingleSitePrecipType(FrameStorageManager& storage,
     if (!entry.type) return false;
     const ModelFrame* grid = entry.type.get();
     const bool driftEnabled = [] {
-        const char* value = std::getenv("SINGLE_SITE_PRECIP_DRIFT");
+        const char* value = sci::core::getenv_compat("SC_L3_SINGLE_SITE_PRECIP_DRIFT", "SINGLE_SITE_PRECIP_DRIFT");
         return value == nullptr || std::strcmp(value, "0") != 0;
     }();
     const auto points = gateGridCache().get(reflectivity, *grid);
@@ -1295,8 +1296,10 @@ bool BackgroundFrameFetcher::fetch_and_process(const DiscoveryItem& item) {
         }
         
         // Debug: optionally save raw data for analysis
-        if (item.product == "digital_storm_total_acc" && std::getenv("SAVE_RAW_LEVEL3")) {
-            std::string raw_dir = std::string(std::getenv("SAVE_RAW_LEVEL3"));
+        const char* save_raw_dir =
+            sci::core::getenv_compat("SC_L3_SAVE_RAW_LEVEL3", "SAVE_RAW_LEVEL3");
+        if (item.product == "digital_storm_total_acc" && save_raw_dir) {
+            std::string raw_dir = std::string(save_raw_dir);
             std::string filename = raw_dir + "/" + item.station + "_" + item.product + "_" + item.key.substr(item.key.rfind('/') + 1);
             std::ofstream raw_file(filename, std::ios::binary);
             raw_file.write(reinterpret_cast<const char*>(raw_data->data()), raw_data->size());

@@ -8,6 +8,7 @@
 #include "sci/l2/DecompressionUtils.h"
 #include "sci/l2/RadarFrame.h"
 #include "sci/l2/RadarParser.h"
+#include "sci/core/Env.h"
 #include "sci/core/ThreadPool.h"
 #include <iostream>
 #include <chrono>
@@ -282,7 +283,7 @@ void BackgroundFrameFetcher::reinitialize_pools() {
         max_queue_size = config_.max_task_queue_size;
     }
 
-    const char* disc_env = std::getenv("NEXRAD_DISCOVERY_THREADS");
+    const char* disc_env = sci::core::getenv_compat("SC_L2_DISCOVERY_THREADS", "NEXRAD_DISCOVERY_THREADS");
     if (disc_env) {
         try {
             disc_threads = std::stoi(disc_env);

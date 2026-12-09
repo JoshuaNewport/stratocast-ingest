@@ -21,6 +21,7 @@
 #include "sci/l2/DecompressionUtils.h"
 #include "sci/l2/TerminalUI.h"
 #include "sci/core/DataRoot.h"
+#include "sci/core/Env.h"
 #include <thread>
 #include <unistd.h>
 
@@ -110,12 +111,12 @@ int main(int argc, char* argv[]) {
 
         FrameFetcherConfig fetcher_config;
 
-        const char* env_stations = std::getenv("NEXRAD_MONITORED_STATIONS");
+        const char* env_stations = sci::core::getenv_compat("SC_L2_MONITORED_STATIONS", "NEXRAD_MONITORED_STATIONS");
         if (env_stations) {
             std::string stations_str(env_stations);
             if (stations_str == "ALL" || stations_str == "*") {
                 fetcher_config.monitored_stations = {"ALL"};
-                std::cout << "📡 Monitoring ALL stations (NEXRAD_MONITORED_STATIONS=" << stations_str << ")" << std::endl;
+                std::cout << "📡 Monitoring ALL stations (SC_L2_MONITORED_STATIONS=" << stations_str << ")" << std::endl;
             } else {
                 std::cout << "📡 Monitoring stations: " << stations_str << std::endl;
                 size_t start = 0;
@@ -135,15 +136,15 @@ int main(int argc, char* argv[]) {
         }
 
         // Memory and Performance Scaling (Priority: CLI > Environment > Default)
-        const char* env_threads = std::getenv("NEXRAD_THREADS");
+        const char* env_threads = sci::core::getenv_compat("SC_L2_THREADS", "NEXRAD_THREADS");
         if (cmd_threads > 0) fetcher_config.fetcher_thread_pool_size = cmd_threads;
         else if (env_threads) fetcher_config.fetcher_thread_pool_size = std::stoi(env_threads);
 
-        const char* env_buffer_count = std::getenv("NEXRAD_BUFFER_COUNT");
+        const char* env_buffer_count = sci::core::getenv_compat("SC_L2_BUFFER_COUNT", "NEXRAD_BUFFER_COUNT");
         if (cmd_buffer_count > 0) fetcher_config.buffer_pool_size = cmd_buffer_count;
         else if (env_buffer_count) fetcher_config.buffer_pool_size = std::stoi(env_buffer_count);
 
-        const char* env_buffer_size = std::getenv("NEXRAD_BUFFER_SIZE_MB");
+        const char* env_buffer_size = sci::core::getenv_compat("SC_L2_BUFFER_SIZE_MB", "NEXRAD_BUFFER_SIZE_MB");
         if (cmd_buffer_size > 0) fetcher_config.buffer_size = static_cast<size_t>(cmd_buffer_size) * 1024 * 1024;
         else if (env_buffer_size) fetcher_config.buffer_size = static_cast<size_t>(std::stoi(env_buffer_size)) * 1024 * 1024;
 

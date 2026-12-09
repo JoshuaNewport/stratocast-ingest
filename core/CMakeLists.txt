@@ -7,6 +7,7 @@ add_library(sci_core STATIC
     src/AtomicFile.cpp
     src/WebServer.cpp
     src/DataRoot.cpp
+    src/Env.cpp
 )
 add_library(sci::core ALIAS sci_core)
 
