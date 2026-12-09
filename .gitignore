@@ -31,3 +31,4 @@ __pycache__/
 /*.png
 python/*.RDA
 python/*.png
+CMakeUserPresets.json
