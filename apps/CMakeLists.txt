@@ -4,3 +4,8 @@ if(SCI_BUILD_L2)
     add_subdirectory(stratocast-l2)
     add_subdirectory(tools/l2-convert)
 endif()
+
+if(SCI_BUILD_L3)
+    add_subdirectory(stratocast-l3)
+    add_subdirectory(tools/l3-convert)
+endif()
