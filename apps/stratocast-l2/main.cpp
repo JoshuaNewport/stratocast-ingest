@@ -97,6 +97,11 @@ int main(int argc, char* argv[]) {
 
     try {
         const std::string level2_data_path = sci::core::resolve_data_dir("l2", cmd_data_dir).string();
+        std::string owner_error;
+        if (!sci::core::claim_data_root(level2_data_path, "l2", &owner_error)) {
+            std::cerr << "❌ Refusing to start: " << owner_error << std::endl;
+            return 1;
+        }
 
         std::cout << "📁 Data directory:" << std::endl;
         std::cout << "   Level II: " << level2_data_path << std::endl;

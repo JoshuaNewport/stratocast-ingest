@@ -4,6 +4,11 @@
  * Every daemon owns one directory, $SC_DATA_ROOT/<family>, where <family> is
  * "l2", "l3" or "mrms". SC_DATA_ROOT defaults to /srv/stratocast/data. A
  * --data-dir given on the command line always wins.
+ *
+ * A daemon marks its directory with a ".owner" file naming its family and
+ * refuses to start on a directory that belongs to another daemon, that lies
+ * inside another daemon's directory, or that contains one. This keeps the
+ * per-family cleanup passes from ever walking into someone else's data.
  */
 
 #pragma once
@@ -23,5 +28,26 @@ std::filesystem::path data_root_base();
 /// otherwise data_root_base() / family.
 std::filesystem::path resolve_data_dir(const std::string& family,
                                        const std::string& cli_override = {});
+
+/// Name of the ownership marker written into each data directory.
+inline constexpr const char* kOwnerFileName = ".owner";
+
+/// How many directory levels below a root are searched for a nested root.
+inline constexpr int kNestedRootSearchDepth = 2;
+
+/// True if `dir` holds an ownership marker, i.e. it is some daemon's root.
+bool is_data_root(const std::filesystem::path& dir);
+
+/// Owner named by `dir`/.owner, or an empty string if there is none.
+std::string read_data_root_owner(const std::filesystem::path& dir);
+
+/// Creates `root` if needed and claims it for `owner` ("l2", "l3", "mrms").
+/// Fails (returns false, fills `error`) when:
+///   - root/.owner names a different owner;
+///   - an ancestor directory of root is already a data root;
+///   - a data root exists up to kNestedRootSearchDepth levels below root.
+/// On success root/.owner exists and names `owner`.
+bool claim_data_root(const std::filesystem::path& root, const std::string& owner,
+                     std::string* error = nullptr);
 
 } // namespace sci::core

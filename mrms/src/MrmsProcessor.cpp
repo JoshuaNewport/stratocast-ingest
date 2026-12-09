@@ -4242,6 +4242,12 @@ int run(int argc, char** argv) {
         return argc > 1 && std::strcmp(argv[1], "--help") == 0 ? 0 : 1;
     }
 
+    std::string ownerError;
+    if (!sci::core::claim_data_root(options.dataDir, "mrms", &ownerError)) {
+        logError("Refusing to start: " + ownerError);
+        return 1;
+    }
+
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
         logError("curl_global_init failed");
         return 1;

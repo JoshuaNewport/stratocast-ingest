@@ -3,6 +3,7 @@
  */
 
 #include "sci/l2/FrameStorageManager.h"
+#include "sci/core/DataRoot.h"
 #include "sci/core/ZlibUtils.h"
 #include <iostream>
 #include <fstream>
@@ -437,6 +438,8 @@ void FrameStorageManager::cleanup_old_frames(int max_frames_per_station) {
     
     for (const auto& station_entry : fs::directory_iterator(base_path_)) {
         if (!station_entry.is_directory()) continue;
+        // Never walk into another daemon's data directory.
+        if (sci::core::is_data_root(station_entry.path())) continue;
         
         std::unordered_map<std::string, std::vector<std::string>> products;
         for (const auto& prod_entry : fs::directory_iterator(station_entry)) {

@@ -93,6 +93,11 @@ int main(int argc, char* argv[]) {
 
         const std::string level3_data_path = sci::core::resolve_data_dir("l3", cmd_data_dir).string();
         const std::string mrms_data_path = sci::core::resolve_data_dir("mrms", cmd_mrms_data_dir).string();
+        std::string owner_error;
+        if (!sci::core::claim_data_root(level3_data_path, "l3", &owner_error)) {
+            std::cerr << "❌ Refusing to start: " << owner_error << std::endl;
+            return 1;
+        }
 
         std::cout << "📁 Data directory: " << level3_data_path << std::endl;
         std::cout << "📁 MRMS input (read-only): " << mrms_data_path << std::endl;

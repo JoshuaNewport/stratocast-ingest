@@ -17,6 +17,7 @@ endfunction()
 # ---------------------------------------------------------------- core ----
 sci_add_test(core_threadpool  core/test_threadpool.cpp  LIBS sci_core)
 sci_add_test(core_atomic_file core/test_atomic_file.cpp LIBS sci_core)
+sci_add_test(core_data_root   core/test_data_root.cpp   LIBS sci_core)
 
 # ------------------------------------------------------------ Level II ----
 if(SCI_BUILD_L2)
