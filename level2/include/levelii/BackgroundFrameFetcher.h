@@ -16,7 +16,7 @@
 #include <queue>
 #include <nlohmann/json.hpp>
 #include "levelii/RadarFrame.h"
-#include "levelii/ThreadPool.h"
+#include "sci/core/ThreadPool.h"
 
 // ✅ AWS SDK includes
 #include <aws/s3/S3Client.h>
@@ -235,8 +235,8 @@ private:
     std::shared_ptr<FrameStorageManager> storage_;
     FrameFetcherConfig config_;
     std::string data_path_;
-    std::shared_ptr<ThreadPool> fetch_thread_pool_;
-    std::shared_ptr<ThreadPool> discovery_thread_pool_;
+    std::shared_ptr<sci::core::ThreadPool> fetch_thread_pool_;
+    std::shared_ptr<sci::core::ThreadPool> discovery_thread_pool_;
     std::shared_ptr<BufferPool> buffer_pool_;
 
     // Discovery queue

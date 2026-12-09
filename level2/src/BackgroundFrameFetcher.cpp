@@ -8,7 +8,7 @@
 #include "levelii/DecompressionUtils.h"
 #include "levelii/RadarFrame.h"
 #include "levelii/RadarParser.h"
-#include "levelii/ThreadPool.h"
+#include "sci/core/ThreadPool.h"
 #include <iostream>
 #include <chrono>
 #include <algorithm>
@@ -190,8 +190,8 @@ void BackgroundFrameFetcher::stop() {
         cleanup_thread_.join();
     }
     
-    std::shared_ptr<ThreadPool> disc_pool;
-    std::shared_ptr<ThreadPool> fetch_pool;
+    std::shared_ptr<sci::core::ThreadPool> disc_pool;
+    std::shared_ptr<sci::core::ThreadPool> fetch_pool;
     std::shared_ptr<BufferPool> buf_pool;
 
     {
@@ -296,13 +296,13 @@ void BackgroundFrameFetcher::reinitialize_pools() {
                  " to " + std::to_string(actual_buffer_pool_size) + " to maintain adequate thread ratio");
     }
 
-    auto new_fetch_pool = std::make_shared<ThreadPool>(fetch_threads, max_queue_size);
-    auto new_disc_pool = std::make_shared<ThreadPool>(disc_threads, max_queue_size);
+    auto new_fetch_pool = std::make_shared<sci::core::ThreadPool>(fetch_threads, max_queue_size);
+    auto new_disc_pool = std::make_shared<sci::core::ThreadPool>(disc_threads, max_queue_size);
     auto new_buffer_pool = std::make_shared<BufferPool>(actual_buffer_pool_size, buffer_size);
     new_buffer_pool->set_logging_enabled(logging_enabled_.load());
 
-    std::shared_ptr<ThreadPool> old_fetch_pool;
-    std::shared_ptr<ThreadPool> old_disc_pool;
+    std::shared_ptr<sci::core::ThreadPool> old_fetch_pool;
+    std::shared_ptr<sci::core::ThreadPool> old_disc_pool;
     std::shared_ptr<BufferPool> old_buffer_pool;
     
     {
@@ -374,7 +374,7 @@ void BackgroundFrameFetcher::discovery_loop() {
         }
         
         if (!stations.empty()) {
-            std::shared_ptr<ThreadPool> disc_pool;
+            std::shared_ptr<sci::core::ThreadPool> disc_pool;
             {
                 std::lock_guard<std::mutex> lock(state_mutex_);
                 disc_pool = discovery_thread_pool_;
@@ -433,7 +433,7 @@ void BackgroundFrameFetcher::fetch_loop() {
             discovery_full_cv_.notify_one();
         }
 
-        std::shared_ptr<ThreadPool> pool;
+        std::shared_ptr<sci::core::ThreadPool> pool;
         std::shared_ptr<BufferPool> buffer_pool;
         FrameFetcherConfig config;
         {

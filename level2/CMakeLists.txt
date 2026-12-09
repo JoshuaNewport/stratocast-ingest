@@ -12,14 +12,11 @@ add_library(sci_l2 STATIC
     src/DecompressionUtils.cpp
     src/FrameStorageManager.cpp
     src/DatabaseUtils.cpp
-    src/ZlibUtils.cpp
-    src/ThreadPool.cpp
     src/AWSInitializer.cpp
     src/BackgroundFrameFetcher.cpp
     src/TerminalUI.cpp
     src/admin/AdminAPI.cpp
     src/admin/AdminServer.cpp
-    src/admin/WebServer.cpp
 )
 add_library(sci::l2 ALIAS sci_l2)
 
@@ -38,5 +35,4 @@ target_link_libraries(sci_l2
     PRIVATE
         ZLIB::ZLIB
         ${SCI_SQLITE3_TARGET}
-        sci_httplib
 )

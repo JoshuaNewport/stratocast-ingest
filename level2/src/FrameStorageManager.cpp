@@ -3,7 +3,7 @@
  */
 
 #include "levelii/FrameStorageManager.h"
-#include "levelii/ZlibUtils.h"
+#include "sci/core/ZlibUtils.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -189,7 +189,8 @@ bool FrameStorageManager::save_frame_bitmask(const std::string& station, const s
     uncompressed.insert(uncompressed.end(), bitmask.begin(), bitmask.end());
     uncompressed.insert(uncompressed.end(), values.begin(), values.end());
     
-    auto compressed = ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
+    auto compressed = sci::core::ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size(),
+                                                         sci::core::ZlibUtils::kGzipBestCompression);
     if (compressed.empty()) return false;
     
     std::ostringstream oss;
@@ -236,7 +237,7 @@ bool FrameStorageManager::load_frame_bitmask(const std::string& station, const s
     file.read(reinterpret_cast<char*>(compressed.data()), compressed_size);
     file.close();
     
-    auto decompressed = ZlibUtils::gzip_decompress(compressed.data(), compressed.size());
+    auto decompressed = sci::core::ZlibUtils::gzip_decompress(compressed.data(), compressed.size());
     if (decompressed.size() < 4) return false;
     
     uint32_t metadata_size;
@@ -271,7 +272,7 @@ bool FrameStorageManager::load_volumetric_bitmask(const std::string& station, co
     file.read(reinterpret_cast<char*>(compressed.data()), compressed_size);
     file.close();
     
-    auto decompressed = ZlibUtils::gzip_decompress(compressed.data(), compressed.size());
+    auto decompressed = sci::core::ZlibUtils::gzip_decompress(compressed.data(), compressed.size());
     if (decompressed.size() < 4) return false;
     
     uint32_t metadata_size;
@@ -317,7 +318,8 @@ bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, co
     uncompressed.insert(uncompressed.end(), bitmask.begin(), bitmask.end());
     uncompressed.insert(uncompressed.end(), values.begin(), values.end());
     
-    auto compressed = ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size());
+    auto compressed = sci::core::ZlibUtils::gzip_compress(uncompressed.data(), uncompressed.size(),
+                                                         sci::core::ZlibUtils::kGzipBestCompression);
     if (compressed.empty()) return false;
     
     std::string file_path = dir + "/volumetric.RDA";

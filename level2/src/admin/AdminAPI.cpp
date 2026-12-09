@@ -1,5 +1,5 @@
 #include "levelii/admin/AdminAPI.h"
-#include "levelii/admin/WebServer.h"
+#include "sci/core/WebServer.h"
 #include "levelii/BackgroundFrameFetcher.h"
 #include "levelii/FrameStorageManager.h"
 #include "levelii/Version.h"
@@ -13,7 +13,7 @@ AdminAPI::AdminAPI(
     std::shared_ptr<FrameStorageManager> storage
 ) : fetcher_(fetcher), storage_(storage) {}
 
-void AdminAPI::register_routes(WebServer& server) {
+void AdminAPI::register_routes(sci::core::WebServer& server) {
     server.add_route("GET", "/api/stations", [this](const std::string&, const std::string&) {
         return handle_get_stations().dump();
     });
