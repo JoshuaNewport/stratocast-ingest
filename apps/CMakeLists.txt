@@ -9,3 +9,7 @@ if(SCI_BUILD_L3)
     add_subdirectory(stratocast-l3)
     add_subdirectory(tools/l3-convert)
 endif()
+
+if(TARGET sci_mrms)
+    add_subdirectory(stratocast-mrms)
+endif()

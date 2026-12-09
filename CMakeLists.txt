@@ -44,6 +44,10 @@ if(SCI_BUILD_L3)
     add_subdirectory(level3)
 endif()
 
+if(SCI_BUILD_MRMS)
+    add_subdirectory(mrms)
+endif()
+
 add_subdirectory(apps)
 
 if(ENABLE_TESTING)
