@@ -22,3 +22,5 @@ find_package(Threads REQUIRED)
 if(ENABLE_TESTING)
     enable_testing()
 endif()
+
+add_subdirectory(third_party)
