@@ -41,3 +41,7 @@ if(SCI_BUILD_L2)
 endif()
 
 add_subdirectory(apps)
+
+if(ENABLE_TESTING)
+    add_subdirectory(tests)
+endif()
