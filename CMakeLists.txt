@@ -39,3 +39,5 @@ add_subdirectory(core)
 if(SCI_BUILD_L2)
     add_subdirectory(level2)
 endif()
+
+add_subdirectory(apps)
