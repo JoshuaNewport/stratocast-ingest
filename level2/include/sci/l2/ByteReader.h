@@ -5,6 +5,8 @@
 #include <optional>
 #include <iostream>
 
+namespace sci::l2 {
+
 namespace nexrad {
 
 // Helper to read Big-Endian values
@@ -119,3 +121,5 @@ inline bool safe_pointer_dereference(
 }
 
 } // namespace nexrad
+
+} // namespace sci::l2

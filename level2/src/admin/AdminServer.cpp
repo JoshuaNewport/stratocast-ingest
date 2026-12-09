@@ -1,11 +1,13 @@
-#include "levelii/admin/AdminServer.h"
+#include "sci/l2/admin/AdminServer.h"
 #include "sci/core/WebServer.h"
-#include "levelii/admin/AdminAPI.h"
-#include "levelii/BackgroundFrameFetcher.h"
-#include "levelii/FrameStorageManager.h"
+#include "sci/l2/admin/AdminAPI.h"
+#include "sci/l2/BackgroundFrameFetcher.h"
+#include "sci/l2/FrameStorageManager.h"
 #include <iostream>
 #include <fstream>
 #include <nlohmann/json.hpp>
+
+namespace sci::l2 {
 
 using json = nlohmann::json;
 
@@ -52,3 +54,5 @@ void AdminServer::shutdown_all() {
     stop();
     std::cout << "✅ All services stopped" << std::endl;
 }
+
+} // namespace sci::l2

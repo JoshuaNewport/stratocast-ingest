@@ -17,9 +17,12 @@
 #include <memory>
 #include <atomic>
 
+namespace sci::core { class WebServer; }
+
+namespace sci::l2 {
+
 class BackgroundFrameFetcher;
 class FrameStorageManager;
-namespace sci::core { class WebServer; }
 class AdminAPI;
 
 class AdminServer {
@@ -45,3 +48,5 @@ private:
     std::unique_ptr<sci::core::WebServer> web_server_;
     std::unique_ptr<AdminAPI> api_;
 };
+
+} // namespace sci::l2

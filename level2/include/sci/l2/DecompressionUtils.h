@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <string>
 
+namespace sci::l2 {
+
 namespace RadarDecompression {
 
 // ============================================================================
@@ -38,3 +40,5 @@ bool auto_decompress(const std::vector<uint8_t>& data,
                      std::vector<uint8_t>& decompressed);
 
 }  // namespace RadarDecompression
+
+} // namespace sci::l2

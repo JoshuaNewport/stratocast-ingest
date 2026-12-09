@@ -25,9 +25,11 @@
 #include <thread>
 #include <atomic>
 #include <condition_variable>
-#include "levelii/RadarFrame.h"
-#include "levelii/DatabaseUtils.h"
+#include "sci/l2/RadarFrame.h"
+#include "sci/l2/DatabaseUtils.h"
 #include <memory>
+
+namespace sci::l2 {
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -205,7 +207,7 @@ public:
     
 private:
     std::string base_path_;
-    std::unique_ptr<levelii::SQLiteDatabase> db_;
+    std::unique_ptr<SQLiteDatabase> db_;
 
     // Incremental statistics tracking
     mutable std::mutex stats_mutex_;
@@ -232,3 +234,5 @@ private:
         float tilt
     ) const;
 };
+
+} // namespace sci::l2

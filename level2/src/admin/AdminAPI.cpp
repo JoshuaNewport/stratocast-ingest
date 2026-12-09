@@ -1,10 +1,12 @@
-#include "levelii/admin/AdminAPI.h"
+#include "sci/l2/admin/AdminAPI.h"
 #include "sci/core/WebServer.h"
-#include "levelii/BackgroundFrameFetcher.h"
-#include "levelii/FrameStorageManager.h"
-#include "levelii/Version.h"
+#include "sci/l2/BackgroundFrameFetcher.h"
+#include "sci/l2/FrameStorageManager.h"
+#include "sci/l2/Version.h"
 #include <chrono>
 #include <ctime>
+
+namespace sci::l2 {
 
 static auto g_start_time = std::chrono::system_clock::now();
 
@@ -225,3 +227,5 @@ json AdminAPI::handle_post_resume() {
     fetcher_->start();
     return json{{"success", true}, {"status", "resumed"}};
 }
+
+} // namespace sci::l2

@@ -1,10 +1,10 @@
-#include "levelii/RadarParser.h"
-#include "levelii/RadarFrame.h"
-#include "levelii/DecompressionUtils.h"
-#include "levelii/VolumetricGenerator.h"
-#include "levelii/NEXRAD_Types.h"
-#include "levelii/ByteReader.h"
-#include "levelii/MessageSegmenter.h"
+#include "sci/l2/RadarParser.h"
+#include "sci/l2/RadarFrame.h"
+#include "sci/l2/DecompressionUtils.h"
+#include "sci/l2/VolumetricGenerator.h"
+#include "sci/l2/NEXRAD_Types.h"
+#include "sci/l2/ByteReader.h"
+#include "sci/l2/MessageSegmenter.h"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+
+namespace sci::l2 {
 
 namespace {
 
@@ -528,3 +530,5 @@ std::unordered_map<std::string, std::unique_ptr<RadarFrame>> parse_nexrad_level2
 {
     return NEXRADParser::parse(data, station, timestamp, product_types, decompressed_buffer, generate_3d);
 }
+
+} // namespace sci::l2

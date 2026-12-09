@@ -1,7 +1,9 @@
-#include "levelii/RadarFrame.h"
+#include "sci/l2/RadarFrame.h"
 #include <algorithm>
 #include <cstring>
 #include <cmath>
+
+namespace sci::l2 {
 
 QuantizationParams get_quant_params(const std::string& product_type) {
     if (product_type == "velocity") {
@@ -102,3 +104,5 @@ std::string RadarFrame::encode_volumetric_3d_binary() const {
     const uint8_t* byte_data = reinterpret_cast<const uint8_t*>(float16_data.data());
     return base64_encode(byte_data, float16_data.size() * sizeof(uint16_t));
 }
+
+} // namespace sci::l2

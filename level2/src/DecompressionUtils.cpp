@@ -3,12 +3,14 @@
  * Separated from main radar server for modularity
  */
 
-#include "levelii/DecompressionUtils.h"
+#include "sci/l2/DecompressionUtils.h"
 #include <bzlib.h>
 #include <iostream>
 #include <cstring>
 #include <limits>
 #include <algorithm>
+
+namespace sci::l2 {
 
 namespace RadarDecompression {
 
@@ -255,3 +257,5 @@ bool auto_decompress(const std::vector<uint8_t>& data,
 }
 
 }  // namespace RadarDecompression
+
+} // namespace sci::l2

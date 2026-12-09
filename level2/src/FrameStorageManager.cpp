@@ -2,7 +2,7 @@
  * FrameStorageManager.cpp - Implementation
  */
 
-#include "levelii/FrameStorageManager.h"
+#include "sci/l2/FrameStorageManager.h"
 #include "sci/core/ZlibUtils.h"
 #include <iostream>
 #include <fstream>
@@ -12,6 +12,8 @@
 #include <unordered_map>
 #include <cstring>
 #include <mutex>
+
+namespace sci::l2 {
 
 namespace {
     constexpr bool VERBOSE_LOGGING = false;
@@ -31,7 +33,7 @@ FrameStorageManager::FrameStorageManager(const std::string& base_path)
     
     // Initialize SQLite database
     std::string db_path = base_path_ + "/index.db";
-    db_ = std::make_unique<levelii::SQLiteDatabase>(db_path);
+    db_ = std::make_unique<SQLiteDatabase>(db_path);
 
     // Initial scan to populate statistics
     size_t usage = 0;
@@ -507,3 +509,5 @@ size_t FrameStorageManager::get_total_disk_usage() const {
 int FrameStorageManager::get_frame_count() const {
     return total_frame_count_.load();
 }
+
+} // namespace sci::l2

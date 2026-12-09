@@ -2,12 +2,12 @@
  * BackgroundFrameFetcher.cpp - High-efficiency S3-based discovery
  */
 
-#include "levelii/BackgroundFrameFetcher.h"
-#include "levelii/AWSInitializer.h"
-#include "levelii/FrameStorageManager.h"
-#include "levelii/DecompressionUtils.h"
-#include "levelii/RadarFrame.h"
-#include "levelii/RadarParser.h"
+#include "sci/l2/BackgroundFrameFetcher.h"
+#include "sci/l2/AWSInitializer.h"
+#include "sci/l2/FrameStorageManager.h"
+#include "sci/l2/DecompressionUtils.h"
+#include "sci/l2/RadarFrame.h"
+#include "sci/l2/RadarParser.h"
 #include "sci/core/ThreadPool.h"
 #include <iostream>
 #include <chrono>
@@ -20,6 +20,8 @@
 #include <aws/s3/model/ListObjectsV2Request.h>
 #include <aws/s3/model/GetObjectRequest.h>
 #include <aws/core/utils/DateTime.h>
+
+namespace sci::l2 {
 
 namespace {
     static const char* NEXRAD_BUCKET = "unidata-nexrad-level2";
@@ -1082,3 +1084,5 @@ void BackgroundFrameFetcher::save_state_to_disk() const {
     }
     f << data.dump(4);
 }
+
+} // namespace sci::l2

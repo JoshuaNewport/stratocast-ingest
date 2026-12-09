@@ -2,11 +2,11 @@
  * DatabaseUtils.cpp - Lightweight SQLite3 wrapper implementation
  */
 
-#include "levelii/DatabaseUtils.h"
+#include "sci/l2/DatabaseUtils.h"
 #include <iostream>
 #include <stdexcept>
 
-namespace levelii {
+namespace sci::l2 {
 
 SQLiteDatabase::SQLiteDatabase(const std::string& db_path) : db_path_(db_path) {
     int rc = sqlite3_open(db_path.c_str(), &db_);
@@ -154,4 +154,4 @@ bool SQLiteDatabase::delete_record(const std::string& table, const std::string& 
     return rc == SQLITE_DONE;
 }
 
-} // namespace levelii
+} // namespace sci::l2

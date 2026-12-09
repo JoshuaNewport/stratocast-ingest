@@ -10,7 +10,7 @@
 #include <sqlite3.h>
 #include <nlohmann/json.hpp>
 
-namespace levelii {
+namespace sci::l2 {
 
 class SQLiteDatabase {
 public:
@@ -59,4 +59,4 @@ private:
     void initialize_schema();
 };
 
-} // namespace levelii
+} // namespace sci::l2

@@ -15,6 +15,8 @@
 #include <aws/core/Aws.h>
 #include <aws/s3/S3Client.h>
 
+namespace sci::l2 {
+
 class AWSInitializer {
 public:
     static AWSInitializer& instance();
@@ -45,3 +47,5 @@ private:
     std::shared_ptr<Aws::S3::S3Client> s3_client_;
     std::mutex state_mutex_;
 };
+
+} // namespace sci::l2

@@ -4,7 +4,9 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
-#include "levelii/RadarFrame.h"
+#include "sci/l2/RadarFrame.h"
+
+namespace sci::l2 {
 
 /**
  * @brief Parses raw NEXRAD Level II data into a structured RadarFrame.
@@ -49,3 +51,5 @@ std::unordered_map<std::string, std::unique_ptr<RadarFrame>> parse_nexrad_level2
     std::vector<uint8_t>* decompressed_buffer = nullptr,
     bool generate_3d = true
 );
+
+} // namespace sci::l2

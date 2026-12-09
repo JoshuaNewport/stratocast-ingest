@@ -15,7 +15,7 @@
 #include <future>
 #include <queue>
 #include <nlohmann/json.hpp>
-#include "levelii/RadarFrame.h"
+#include "sci/l2/RadarFrame.h"
 #include "sci/core/ThreadPool.h"
 
 // ✅ AWS SDK includes
@@ -23,6 +23,8 @@
 #include <aws/s3/model/ListObjectsV2Request.h>
 #include <aws/s3/model/GetObjectRequest.h>
 #include <condition_variable>
+
+namespace sci::l2 {
 
 using json = nlohmann::json;
 
@@ -289,3 +291,5 @@ private:
     void log_info(const std::string& msg) const;
     void log_error(const std::string& msg) const;
 };
+
+} // namespace sci::l2

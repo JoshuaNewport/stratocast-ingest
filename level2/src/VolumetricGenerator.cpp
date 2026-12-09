@@ -1,5 +1,7 @@
-#include "levelii/VolumetricGenerator.h"
+#include "sci/l2/VolumetricGenerator.h"
 #include <cmath>
+
+namespace sci::l2 {
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -80,3 +82,5 @@ void VolumetricGenerator::generate_volumetric_3d(RadarFrame& frame) {
     
     frame.has_volumetric_data = !frame.volumetric_3d.empty();
 }
+
+} // namespace sci::l2

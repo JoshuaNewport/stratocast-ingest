@@ -2,12 +2,14 @@
  * AWSInitializer.cpp - Implementation
  */
 
-#include "levelii/AWSInitializer.h"
+#include "sci/l2/AWSInitializer.h"
 #include <iostream>
 #include <chrono>
 #include <aws/core/auth/AWSCredentialsProvider.h>
 #include <aws/core/client/ClientConfiguration.h>
 #include <aws/s3/S3Client.h>
+
+namespace sci::l2 {
 
 std::unique_ptr<AWSInitializer> AWSInitializer::instance_ = nullptr;
 std::mutex AWSInitializer::instance_mutex_;
@@ -94,3 +96,5 @@ void AWSInitializer::shutdown() {
 
     std::cout << "✅ AWS SDK shutdown complete" << std::endl;
 }
+
+} // namespace sci::l2

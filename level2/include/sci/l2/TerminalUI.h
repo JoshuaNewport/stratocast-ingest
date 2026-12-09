@@ -5,6 +5,8 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 
+namespace sci::l2 {
+
 class BackgroundFrameFetcher;
 
 class TerminalUI {
@@ -20,3 +22,5 @@ private:
     std::string format_size(uint64_t bytes);
     std::string format_time_short(uint64_t timestamp);
 };
+
+} // namespace sci::l2

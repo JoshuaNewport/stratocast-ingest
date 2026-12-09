@@ -7,6 +7,8 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 
+namespace sci::l2 {
+
 using json = nlohmann::json;
 
 // Configuration constants
@@ -102,3 +104,5 @@ struct RadarFrame {
     
     std::string encode_volumetric_3d_binary() const;
 };
+
+} // namespace sci::l2

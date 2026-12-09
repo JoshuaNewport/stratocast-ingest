@@ -1,10 +1,12 @@
 #pragma once
 
-#include "levelii/NEXRAD_Types.h"
-#include "levelii/ByteReader.h"
+#include "sci/l2/NEXRAD_Types.h"
+#include "sci/l2/ByteReader.h"
 #include <vector>
 #include <unordered_map>
 #include <cstdint>
+
+namespace sci::l2 {
 
 namespace nexrad {
 
@@ -99,3 +101,5 @@ private:
 };
 
 } // namespace nexrad
+
+} // namespace sci::l2

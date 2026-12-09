@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+namespace sci::l2 {
+
 /**
  * NEXRAD Level II Data Structures based on ICD 2620010J.
  * All multi-byte fields are Big-Endian as per the ICD, unless otherwise noted.
@@ -167,3 +169,5 @@ namespace {
 } // namespace nexrad
 
 #pragma pack(pop)
+
+} // namespace sci::l2
