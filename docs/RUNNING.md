@@ -9,7 +9,8 @@
 | `l3-convert` | `process_level3` | Convert Level III files to `.RDA` under an output directory |
 
 Configuration priority for every daemon: command line, then environment,
-then built-in defaults.
+then built-in defaults. Ports, environment variables and data roots are
+listed in [PORTS_AND_ENV.md](./PORTS_AND_ENV.md).
 
 ## Data directories
 

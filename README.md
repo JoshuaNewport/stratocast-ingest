@@ -57,6 +57,7 @@ Each daemon writes to its own directory, `$SC_DATA_ROOT/<l2|l3|mrms>`
 
 - [Building](./docs/BUILD.md)
 - [Running the daemons and tools](./docs/RUNNING.md)
+- [Ports, environment variables and data roots](./docs/PORTS_AND_ENV.md)
 - Level II: [admin API](./docs/l2/HTTP.md), [output format](./docs/l2/FILE_FORMAT.md), [index database](./docs/l2/DATABASE.md)
 - Level III / MRMS: [admin API](./docs/l3/HTTP.md), [file format](./docs/l3/FILE_FORMAT.md), [data format](./docs/l3/DATA_FORMAT.md), [storage layout](./docs/l3/STORAGE_LAYOUT.md), [index queries](./docs/l3/INDEX_QUERY.md)
 - [Deployment](./deploy/README.md)
