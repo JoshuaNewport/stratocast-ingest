@@ -1,0 +1,57 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "release",
+      "displayName": "Release (-O3, LTO, -march=native)",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SCI_MARCH": "native",
+        "SCI_ENABLE_LTO": "ON"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Development (debug info, tests on, no LTO)",
+      "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "SCI_ENABLE_LTO": "OFF",
+        "ENABLE_TESTING": "ON"
+      }
+    },
+    {
+      "name": "asan",
+      "displayName": "AddressSanitizer + UBSan (tests on)",
+      "binaryDir": "${sourceDir}/build/asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SCI_ENABLE_LTO": "OFF",
+        "SCI_MARCH": "",
+        "SCI_ENABLE_ASAN": "ON",
+        "ENABLE_TESTING": "ON"
+      }
+    },
+    {
+      "name": "aws",
+      "displayName": "Release for AWS x86-64-v3 instances",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/aws",
+      "cacheVariables": {
+        "SCI_MARCH": "x86-64-v3"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "release" },
+    { "name": "dev",     "configurePreset": "dev" },
+    { "name": "asan",    "configurePreset": "asan" },
+    { "name": "aws",     "configurePreset": "aws" }
+  ],
+  "testPresets": [
+    { "name": "dev",  "configurePreset": "dev",  "output": { "outputOnFailure": true } },
+    { "name": "asan", "configurePreset": "asan", "output": { "outputOnFailure": true } }
+  ]
+}
