@@ -24,3 +24,4 @@ if(ENABLE_TESTING)
 endif()
 
 add_subdirectory(third_party)
+add_subdirectory(core)
