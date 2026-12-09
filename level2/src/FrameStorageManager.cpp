@@ -3,6 +3,7 @@
  */
 
 #include "sci/l2/FrameStorageManager.h"
+#include "sci/core/AtomicFile.h"
 #include "sci/core/DataRoot.h"
 #include "sci/core/ZlibUtils.h"
 #include <iostream>
@@ -203,10 +204,12 @@ bool FrameStorageManager::save_frame_bitmask(const std::string& station, const s
     bool existed = fs::exists(file_path);
     size_t old_size = existed ? fs::file_size(file_path) : 0;
     
-    std::ofstream file(file_path, std::ios::binary);
-    if (!file.is_open()) return false;
-    file.write(reinterpret_cast<const char*>(compressed.data()), compressed.size());
-    file.close();
+    // Publish via temp file + rename so readers never see a partial frame.
+    std::string write_error;
+    if (!sci::core::atomic_write_file(file_path, compressed.data(), compressed.size(), &write_error)) {
+        log_error("Failed to write " + file_path + ": " + write_error);
+        return false;
+    }
     
     {
         std::lock_guard<std::mutex> lock(stats_mutex_);
@@ -330,10 +333,12 @@ bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, co
     bool existed = fs::exists(file_path);
     size_t old_size = existed ? fs::file_size(file_path) : 0;
     
-    std::ofstream file(file_path, std::ios::binary);
-    if (!file.is_open()) return false;
-    file.write(reinterpret_cast<const char*>(compressed.data()), compressed.size());
-    file.close();
+    // Publish via temp file + rename so readers never see a partial frame.
+    std::string write_error;
+    if (!sci::core::atomic_write_file(file_path, compressed.data(), compressed.size(), &write_error)) {
+        log_error("Failed to write " + file_path + ": " + write_error);
+        return false;
+    }
     
     {
         std::lock_guard<std::mutex> lock(stats_mutex_);
