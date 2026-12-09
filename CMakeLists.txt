@@ -40,6 +40,10 @@ if(SCI_BUILD_L2)
     add_subdirectory(level2)
 endif()
 
+if(SCI_BUILD_L3)
+    add_subdirectory(level3)
+endif()
+
 add_subdirectory(apps)
 
 if(ENABLE_TESTING)
