@@ -4,6 +4,7 @@ find_package(ZLIB REQUIRED)
 add_library(sci_core STATIC
     src/ThreadPool.cpp
     src/ZlibUtils.cpp
+    src/AtomicFile.cpp
 )
 add_library(sci::core ALIAS sci_core)
 
