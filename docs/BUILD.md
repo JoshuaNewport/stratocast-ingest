@@ -31,9 +31,13 @@ cmake --build aws-sdk-cpp/build -j"$(nproc)"
 sudo cmake --install aws-sdk-cpp/build
 ```
 
-If the SDK is installed somewhere CMake does not search, pass
-`-DCMAKE_PREFIX_PATH=/that/prefix` or put it in an untracked
-`CMakeUserPresets.json`.
+Without root access, install it under your home directory instead:
+`cmake --install aws-sdk-cpp/build --prefix ~/.local/aws-sdk-cpp`.
+
+The build looks for the SDK in this order: any `-DCMAKE_PREFIX_PATH`
+you pass, `$AWS_SDK_ROOT` if set, `~/.local/aws-sdk-cpp` if it exists,
+then the system prefixes (`/usr/local`, `/usr`). The plain presets work
+in all of these cases.
 
 ## Presets
 

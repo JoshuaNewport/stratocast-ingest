@@ -20,6 +20,16 @@ endif()
 # Every executable lands in <build>/bin (tests go to <build>/tests instead).
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# AWS SDK search hints, after any CMAKE_PREFIX_PATH given by the user:
+# $AWS_SDK_ROOT if set, then ~/.local/aws-sdk-cpp if it exists. The
+# default system prefixes (/usr/local, /usr) are still searched.
+if(DEFINED ENV{AWS_SDK_ROOT})
+    list(APPEND CMAKE_PREFIX_PATH "$ENV{AWS_SDK_ROOT}")
+endif()
+if(DEFINED ENV{HOME} AND EXISTS "$ENV{HOME}/.local/aws-sdk-cpp")
+    list(APPEND CMAKE_PREFIX_PATH "$ENV{HOME}/.local/aws-sdk-cpp")
+endif()
+
 find_package(Threads REQUIRED)
 
 # SQLite3::SQLite3 replaced the deprecated SQLite::SQLite3 target in CMake 4.1.
