@@ -26,7 +26,20 @@ Each daemon owns one directory and nothing else:
 | `stratocast-l3` | `$SC_DATA_ROOT/l3` | `--data-dir` |
 | `stratocast-mrms` | `$SC_DATA_ROOT/mrms` | `--data-dir` |
 
-`SC_DATA_ROOT` defaults to `/srv/stratocast/data`. On start a daemon writes
+Without `SC_DATA_ROOT` the root is `/srv/stratocast/data` when you can
+write it, otherwise `~/.local/share/stratocast-ingest`; the startup log says which
+one and why (full order in [PORTS_AND_ENV.md](./PORTS_AND_ENV.md#data-roots)).
+To run as yourself against a specific folder:
+
+```bash
+SC_DATA_ROOT=~/stratocast-data build/release/bin/stratocast-l3
+```
+
+A client or file server that reads the frames must point at the family
+directory: files now sit under `<root>/l2/`, `<root>/l3/` or
+`<root>/mrms/` instead of directly under one shared data folder.
+
+On start a daemon writes
 `.owner` (containing `l2`, `l3` or `mrms`) into its directory and exits with
 an error if the directory is owned by another daemon, lies inside another
 daemon's directory, or contains one (searched two levels deep). Cleanup only

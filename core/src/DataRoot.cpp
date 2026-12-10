@@ -5,15 +5,53 @@
 #include <cstdlib>
 #include <fstream>
 #include <system_error>
+#include <unistd.h>
 
 namespace fs = std::filesystem;
 
 namespace sci::core {
 
+namespace {
+
+const char* nonempty_env(const char* name) {
+    const char* value = std::getenv(name);
+    return (value != nullptr && *value != '\0') ? value : nullptr;
+}
+
+} // namespace
+
+fs::path user_data_root() {
+    if (const char* xdg = nonempty_env("XDG_DATA_HOME"); xdg && fs::path(xdg).is_absolute())
+        return fs::path(xdg) / "stratocast-ingest";
+    if (const char* home = nonempty_env("HOME"))
+        return fs::path(home) / ".local" / "share" / "stratocast-ingest";
+    return {};
+}
+
+bool is_writable_or_creatable(const fs::path& dir) {
+    std::error_code ec;
+    fs::path probe = dir;
+    while (!probe.empty() && !fs::exists(probe, ec)) {
+        if (probe == probe.parent_path()) break;
+        probe = probe.parent_path();
+    }
+    if (probe.empty() || !fs::is_directory(probe, ec)) return false;
+    return ::access(probe.c_str(), W_OK | X_OK) == 0;
+}
+
 fs::path data_root_base() {
-    const char* env = std::getenv("SC_DATA_ROOT");
-    if (env != nullptr && *env != '\0') return fs::path(env);
-    return fs::path(kDefaultDataRoot);
+    if (const char* env = nonempty_env("SC_DATA_ROOT")) return fs::path(env);
+    if (is_writable_or_creatable(kDefaultDataRoot)) return fs::path(kDefaultDataRoot);
+    fs::path user = user_data_root();
+    return user.empty() ? fs::path(kDefaultDataRoot) : user;
+}
+
+std::string data_dir_source(const std::string& cli_override) {
+    if (!cli_override.empty()) return "from --data-dir";
+    if (nonempty_env("SC_DATA_ROOT")) return "from SC_DATA_ROOT";
+    if (data_root_base() == fs::path(kDefaultDataRoot)) return "default root";
+    return std::string("per-user fallback: ") + kDefaultDataRoot +
+           " is not writable by this user; set SC_DATA_ROOT to choose";
 }
 
 fs::path resolve_data_dir(const std::string& family, const std::string& cli_override) {
@@ -98,8 +136,14 @@ bool claim_data_root(const fs::path& root, const std::string& owner, std::string
 
     fs::create_directories(check_root, ec);
     if (ec && !fs::is_directory(check_root)) {
-        set_error(error, "cannot create data directory " + check_root.string() + ": " +
-                         ec.message());
+        std::string message = "cannot create data directory " + check_root.string() + ": " +
+                              ec.message();
+        if (ec == std::errc::permission_denied) {
+            message += " (set SC_DATA_ROOT or --data-dir to a writable directory, or create "
+                       "the parent first: sudo install -d -o \"$USER\" " +
+                       check_root.parent_path().string() + ")";
+        }
+        set_error(error, message);
         return false;
     }
 

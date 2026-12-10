@@ -166,6 +166,7 @@ struct PolarGeometry {
 
 struct Options {
     fs::path dataDir = sci::core::resolve_data_dir("mrms");
+    bool dataDirFromCli = false;
     bool once = false;
     bool validate = false;
     bool hrrrOnly = false;
@@ -357,7 +358,8 @@ void printUsage(const char* program) {
         << "\n"
         << "Options:\n"
         << "  --data-dir PATH       MRMS data directory (default: $SC_DATA_ROOT/mrms,\n"
-        << "                        SC_DATA_ROOT=/srv/stratocast/data)\n"
+        << "                        without SC_DATA_ROOT: /srv/stratocast/data if writable,\n"
+        << "                        else ~/.local/share/stratocast-ingest)\n"
         << "  --once                Run one fetch/process cycle and exit\n"
         << "  --interval N          Seconds between cycles when not --once (default: 120)\n"
         << "  --validate            Read back each RDA file and report metadata/coverage\n"
@@ -418,6 +420,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
             std::string value;
             if (!next("--data-dir", value)) return false;
             options.dataDir = value;
+            options.dataDirFromCli = true;
         } else if (arg == "--interval") {
             std::string value;
             if (!next("--interval", value)) return false;
@@ -4290,7 +4293,8 @@ int run(int argc, char** argv) {
     const bool snowFillAB =
         mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr ||
         mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
-    logInfo("MRMS processor starting data-dir=" + options.dataDir.string() +
+    logInfo("MRMS processor starting data-dir=" + options.dataDir.string() + " (" +
+            sci::core::data_dir_source(options.dataDirFromCli ? options.dataDir.string() : "") + ")" +
             " center=" + std::to_string(options.centerLat) + "," +
             std::to_string(options.centerLon) + geometryInfo +
             " hrrr-gated-profile=" + (hrrrEffective ? "on" : "off") +

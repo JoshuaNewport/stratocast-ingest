@@ -10,6 +10,7 @@ StartLimitBurst=5
 Type=simple
 User=stratocast
 Group=stratocast
+Environment=SC_DATA_ROOT=/srv/stratocast/data
 EnvironmentFile=-/etc/stratocast/stratocast.env
 # The data root is created and claimed (.owner) by the daemon itself.
 WorkingDirectory=/srv/stratocast

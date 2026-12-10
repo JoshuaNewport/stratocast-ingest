@@ -24,6 +24,18 @@ given. Before the merge both bound `0.0.0.0`.
 | --- | --- | --- |
 | `SC_DATA_ROOT` | `/srv/stratocast/data` | Parent of the three directories above |
 
+How the parent is chosen, first match wins:
+
+1. `--data-dir` on the command line (that daemon's own directory).
+2. `$SC_DATA_ROOT`, if set. Used as given; if it cannot be created the
+   daemon exits with an error instead of falling back.
+3. `/srv/stratocast/data`, if this user can write it or create it.
+4. `$XDG_DATA_HOME/stratocast-ingest`, by default `~/.local/share/stratocast-ingest`.
+
+Each daemon logs the directory it picked and why at startup. The systemd
+units set `SC_DATA_ROOT=/srv/stratocast/data` explicitly, so services never
+fall back to a home directory.
+
 A daemon refuses to start when its directory's `.owner` names another
 daemon, when the directory is inside another daemon's directory, or when it
 contains another daemon's directory up to two levels down.

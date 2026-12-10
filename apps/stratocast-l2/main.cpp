@@ -85,7 +85,8 @@ int main(int argc, char* argv[]) {
                       << "  --no-volumetric     Disable saving volumetric files\n"
                       << "  --threads N         Number of worker threads\n"
                       << "  --data-dir PATH     Directory where Level II data will be stored\n"
-                      << "                      (default: $SC_DATA_ROOT/l2, SC_DATA_ROOT=/srv/stratocast/data)\n"
+                      << "                      (default: $SC_DATA_ROOT/l2; without SC_DATA_ROOT,\n"
+                      << "                       /srv/stratocast/data if writable, else ~/.local/share/stratocast-ingest)\n"
                       << "  --buffer-count N    Number of pre-allocated buffers\n"
                       << "  --buffer-size N     Size of each buffer in MB\n"
                       << "  --help              Show this help message\n";
@@ -113,7 +114,8 @@ int main(int argc, char* argv[]) {
         }
 
         std::cout << "📁 Data directory:" << std::endl;
-        std::cout << "   Level II: " << level2_data_path << std::endl;
+        std::cout << "   Level II: " << level2_data_path << " ("
+                  << sci::core::data_dir_source(cmd_data_dir) << ")" << std::endl;
 
         auto storage_manager = std::make_shared<FrameStorageManager>(level2_data_path);
 

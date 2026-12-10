@@ -72,7 +72,8 @@ int main(int argc, char* argv[]) {
                       << "  --admin-bind ADDR      Address the admin server binds (default: 127.0.0.1)\n"
                       << "  --threads N            Number of worker threads\n"
                       << "  --data-dir PATH        Directory where Level III data will be stored\n"
-                      << "                         (default: $SC_DATA_ROOT/l3, SC_DATA_ROOT=/srv/stratocast/data)\n"
+                      << "                         (default: $SC_DATA_ROOT/l3; without SC_DATA_ROOT,\n"
+                      << "                          /srv/stratocast/data if writable, else ~/.local/share/stratocast-ingest)\n"
                       << "  --mrms-data-dir PATH   MRMS data directory read for single-site precip type\n"
                       << "                         (default: $SC_DATA_ROOT/mrms)\n"
                       << "  --bits N               Storage bit depth (8 or 16, default: 8)\n"
@@ -104,7 +105,8 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
-        std::cout << "📁 Data directory: " << level3_data_path << std::endl;
+        std::cout << "📁 Data directory: " << level3_data_path << " ("
+                  << sci::core::data_dir_source(cmd_data_dir) << ")" << std::endl;
         std::cout << "📁 MRMS input (read-only): " << mrms_data_path << std::endl;
         std::cout.flush();
 
