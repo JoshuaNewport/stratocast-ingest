@@ -49,6 +49,16 @@ cmake --preset release && cmake --build --preset release
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 ```
 
+## Output layout
+
+Each preset builds into `build/<preset>`. All five executables go to one
+flat folder, and test executables to their own:
+
+```
+build/release/bin/     stratocast-l2  stratocast-l3  stratocast-mrms  l2-convert  l3-convert
+build/release/tests/   test executables (with ENABLE_TESTING=ON)
+```
+
 ## Options
 
 | Option | Default | Meaning |

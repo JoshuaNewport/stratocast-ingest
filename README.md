@@ -46,7 +46,7 @@ Each binary links only `sci_core` and the library of its own family.
 ```bash
 cmake --preset release
 cmake --build --preset release
-ls build/release/apps/*/stratocast-* build/release/apps/tools/*/l?-convert
+ls build/release/bin    # stratocast-l2 stratocast-l3 stratocast-mrms l2-convert l3-convert
 ```
 
 Each daemon writes to its own directory, `$SC_DATA_ROOT/<l2|l3|mrms>`

@@ -17,6 +17,9 @@ if(SCI_BUILD_MRMS AND NOT SCI_BUILD_L3)
     set(SCI_BUILD_MRMS OFF)
 endif()
 
+# Every executable lands in <build>/bin (tests go to <build>/tests instead).
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
 find_package(Threads REQUIRED)
 
 # SQLite3::SQLite3 replaced the deprecated SQLite::SQLite3 target in CMake 4.1.
