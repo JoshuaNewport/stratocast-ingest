@@ -242,6 +242,13 @@ struct HrrrProfile {
     std::vector<int16_t> t2mDewC;
     std::array<std::vector<int16_t>, kProfileLevelCount> levelC;
     std::array<bool, kProfileLevelCount> levelValid{};
+    // Index into kProfileLevels of the lowest pressure level that lies above
+    // the real HRRR terrain at each cell (kProfileLevelCount when none does).
+    // Over high terrain the 1000..850 mb levels are underground and HRRR fills
+    // them by downward extrapolation, so they must not be read as a warm layer
+    // aloft. Empty when terrain is unavailable: every level is then treated as
+    // above ground, which is the old sea-level behaviour.
+    std::vector<uint8_t> firstLevelAboveGround;
 
     // Earth-relative 850-700 mb mean wind (m/s) on a coarse grid covering the
     // same domain. Optional: the type product works without it.
@@ -1709,6 +1716,77 @@ bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
     return false;
 }
 
+bool envFlagEnabled(const char* name, bool fallback);
+
+// US Standard Atmosphere heights (m MSL) of kProfileLevels. HRRR pressure
+// levels are not terrain-following; this maps each level to an approximate
+// height so it can be compared with the real HRRR orography.
+constexpr int kProfileLevelStdHeightM[kProfileLevelCount] = {
+    111, 323, 540, 762, 988, 1457, 1949, 2466, 3012};
+static_assert(sizeof(kProfileLevelStdHeightM) / sizeof(kProfileLevelStdHeightM[0]) ==
+                  kProfileLevelCount,
+              "one standard height per profile level");
+// A level counts as above ground only when its standard height clears the
+// terrain by this margin. Cold winter air lowers real pressure-level heights
+// by 100-200 m, so the margin errs toward calling a marginal level underground.
+constexpr int kDefaultProfileAboveGroundMarginM = 150;
+// Depth searched for a warm nose over elevated terrain, measured up from the
+// lowest above-ground level. It spans two or three levels, like the 925-850 mb
+// layer the sea-level test reads, and reaches about 1.5-2 km above ground.
+constexpr int kWarmNoseLayerDepthM = 1400;
+
+int profileAboveGroundMarginM() {
+    const char* value = mrmsEnv("MRMS_PROFILE_ABOVE_GROUND_MARGIN_M");
+    if (value == nullptr || *value == '\0') return kDefaultProfileAboveGroundMarginM;
+    char* end = nullptr;
+    const long parsed = std::strtol(value, &end, 10);
+    if (end == value || parsed < 0 || parsed > 1000) {
+        return kDefaultProfileAboveGroundMarginM;
+    }
+    return static_cast<int>(parsed);
+}
+
+// Fills HrrrProfile::firstLevelAboveGround from the real HRRR orography.
+// MRMS_PROFILE_TERRAIN=0 skips it and restores the terrain-blind profile gate.
+void assignFirstLevelAboveGround(const std::vector<int16_t>& terrainM,
+                                 HrrrProfile& profile) {
+    profile.firstLevelAboveGround.clear();
+    if (!envFlagEnabled("MRMS_PROFILE_TERRAIN", true)) {
+        logInfo("HRRR profile terrain masking: off (MRMS_PROFILE_TERRAIN=0)");
+        return;
+    }
+    if (terrainM.empty() || terrainM.size() != profile.t2mC.size()) {
+        logError("HRRR terrain does not match the temperature profile grid; "
+                 "profile gate will read every pressure level");
+        return;
+    }
+    const int marginM = profileAboveGroundMarginM();
+    profile.firstLevelAboveGround.assign(terrainM.size(), 0);
+    std::array<uint32_t, kProfileLevelCount + 1> cellsByLevel{};
+    for (size_t i = 0; i < terrainM.size(); ++i) {
+        uint8_t first = 0;
+        if (terrainM[i] != kMissingTerrain) {
+            const int ground = static_cast<int>(terrainM[i]) + marginM;
+            while (first < kProfileLevelCount &&
+                   kProfileLevelStdHeightM[first] < ground) {
+                ++first;
+            }
+        }
+        profile.firstLevelAboveGround[i] = first;
+        ++cellsByLevel[first];
+    }
+    std::string info;
+    for (size_t level = 0; level <= kProfileLevelCount; ++level) {
+        if (level) info += ",";
+        info += (level < kProfileLevelCount
+                     ? std::to_string(kProfileLevels[level])
+                     : std::string("none")) +
+                "=" + std::to_string(cellsByLevel[level]);
+    }
+    logInfo("HRRR profile terrain masking: margin=" + std::to_string(marginM) +
+            "m lowest-level-above-ground " + info);
+}
+
 // Real HRRR cycles lag the observation hour. Try the previous cycle first,
 // then the current one, then two hours back. The NOMADS subset keeps the
 // transfer small enough for the normal two-minute MRMS cadence.
@@ -1780,6 +1858,7 @@ bool fetchHrrrTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
         if (!fetchHrrrTemperatureProfile(grid, target, candidateProfile)) {
             logError("HRRR temperature gate unavailable; HRRR types will be held back");
         }
+        assignFirstLevelAboveGround(candidate.terrainM, candidateProfile);
         out = std::move(candidate);
         profile = std::move(candidateProfile);
         return true;
@@ -2382,6 +2461,53 @@ bool fetchMetarTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
     return true;
 }
 
+// Warmest real HRRR temperature in the layer that can melt falling snow.
+// Where 925 and 850 mb both lie above the terrain this is exactly the old
+// sea-level test, max(T925, T850). Over higher terrain those levels are
+// underground and carry extrapolated, unrealistically warm values, so the
+// layer is instead every pressure level from the lowest one above ground up
+// to kWarmNoseLayerDepthM above that level. Where no pressure level clears
+// the terrain at all, nothing aloft is observed and -infinity is returned:
+// the surface wet-bulb alone then decides the phase.
+double profileWarmNoseC(const HrrrProfile& profile, size_t index) {
+    constexpr size_t k925 = 3;  // kProfileLevels = 1000,975,950,925,900,850,800,750,700
+    constexpr size_t k850 = 5;
+    const size_t first = index < profile.firstLevelAboveGround.size()
+                             ? profile.firstLevelAboveGround[index]
+                             : 0;
+    if (first <= k925) {
+        const double t925 = profileTempC(profile.levelC[k925], index);
+        const double t850 = profileTempC(profile.levelC[k850], index);
+        if (!std::isfinite(t925) || !std::isfinite(t850)) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+        return std::max(t925, t850);
+    }
+    if (first >= kProfileLevelCount) {
+        return -std::numeric_limits<double>::infinity();
+    }
+    const int top = kProfileLevelStdHeightM[first] + kWarmNoseLayerDepthM;
+    double warmest = std::numeric_limits<double>::quiet_NaN();
+    for (size_t level = first; level < kProfileLevelCount; ++level) {
+        if (level > first && kProfileLevelStdHeightM[level] > top) break;
+        const double t = profileTempC(profile.levelC[level], index);
+        if (!std::isfinite(t)) return std::numeric_limits<double>::quiet_NaN();
+        warmest = std::isfinite(warmest) ? std::max(warmest, t) : t;
+    }
+    return warmest;
+}
+
+// The sleet refreeze layer must also be above ground. Where 700 mb is
+// underground nothing aloft can refreeze, so sleet is not supported.
+double profileT700C(const HrrrProfile& profile, size_t index) {
+    constexpr size_t k700 = 8;
+    if (index < profile.firstLevelAboveGround.size() &&
+        profile.firstLevelAboveGround[index] > k700) {
+        return std::numeric_limits<double>::infinity();
+    }
+    return profileTempC(profile.levelC[k700], index);
+}
+
 // The frozen-phase gate uses the real HRRR surface-to-700 mb column. Wet-bulb
 // <= 0 C is the surface phase criterion; freezing rain also needs a warm nose,
 // and sleet needs that warm nose plus a cold upper layer to refreeze melted
@@ -2398,16 +2524,9 @@ bool profileSupportsType(const HrrrProfile& profile, uint8_t type, size_t index)
     if (!std::isfinite(surface) || !std::isfinite(dew)) return false;
     const double wetBulb = wetBulbC(surface, dew);
 
-    const size_t k925 = 3;  // kProfileLevels = 1000,975,950,925,900,850,800,750,700
-    const size_t k850 = 5;
-    const size_t k700 = 8;
-    const double t925 = profileTempC(profile.levelC[k925], index);
-    const double t850 = profileTempC(profile.levelC[k850], index);
-    const double t700 = profileTempC(profile.levelC[k700], index);
-    if (!std::isfinite(t925) || !std::isfinite(t850) || !std::isfinite(t700)) {
-        return false;
-    }
-    const double warmNose = std::max(t925, t850);
+    const double warmNose = profileWarmNoseC(profile, index);
+    const double t700 = profileT700C(profile, index);
+    if (std::isnan(warmNose) || std::isnan(t700)) return false;
 
     switch (type) {
         case kPrecipTypeRain:
@@ -2477,14 +2596,11 @@ bool profileSupportsSnowCorrection(const HrrrProfile& profile, size_t index,
     const double dew = profileTempC(profile.t2mDewC, index);
     if (!std::isfinite(surface) || !std::isfinite(dew)) return false;
 
-    const size_t k925 = 3;
-    const size_t k850 = 5;
-    const double t925 = profileTempC(profile.levelC[k925], index);
-    const double t850 = profileTempC(profile.levelC[k850], index);
-    if (!std::isfinite(t925) || !std::isfinite(t850)) return false;
+    const double warmNose = profileWarmNoseC(profile, index);
+    if (std::isnan(warmNose)) return false;
 
     return wetBulbC(surface, dew) <= thresholds.wetBulbMaxC &&
-           std::max(t925, t850) <= thresholds.warmNoseMaxC;
+           warmNose <= thresholds.warmNoseMaxC;
 }
 
 double rawForHrrrType(uint8_t type) {
