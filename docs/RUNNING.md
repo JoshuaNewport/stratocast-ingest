@@ -1,12 +1,12 @@
 # Running the daemons and tools
 
-| Binary | Former name | Role |
-| --- | --- | --- |
-| `stratocast-l2` | `nexrad_pipeline` | Level II daemon: polls the public NEXRAD Level II bucket, writes tilt and volumetric `.RDA` |
-| `stratocast-l3` | `level3_pipeline` | Level III daemon: polls `unidata-nexrad-level3` (S3 listing or SQS), writes `.RDA` |
-| `stratocast-mrms` | `mrms_processor` | MRMS daemon: fetches MRMS GRIB2 (+ HRRR/METAR for precip type), writes the `MRMS` pseudo-station |
-| `l2-convert` | `process_to_volumetric` | Convert one Level II volume to `.RDA` under `./data` |
-| `l3-convert` | `process_level3` | Convert Level III files to `.RDA` under an output directory |
+| Binary | Role |
+| --- | --- |
+| `stratocast-l2` | Level II daemon: polls `unidata-nexrad-level2`, writes tilt and volumetric `.RDA` |
+| `stratocast-l3` | Level III daemon: polls `unidata-nexrad-level3` (S3 listing or SQS), writes `.RDA` |
+| `stratocast-mrms` | MRMS daemon: reads MRMS GRIB2 from `noaa-mrms-pds` (+ HRRR/METAR for precip type), writes the `MRMS` pseudo-station |
+| `l2-convert` | Convert one Level II volume to `.RDA` under `./data` |
+| `l3-convert` | Convert Level III files to `.RDA` under an output directory |
 
 After a build all five are in `build/<preset>/bin/`, for example
 `build/release/bin/stratocast-l2`; after `cmake --install` they are in

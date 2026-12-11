@@ -12,6 +12,8 @@
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
 #include "sci/l3/LevelIII_Types.h"
+#include "sci/aws/S3.h"
+#include "sci/aws/Sdk.h"
 
 #include <curl/curl.h>
 #include <eccodes.h>
@@ -31,6 +33,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -64,6 +67,12 @@ constexpr const char* kReflectivityUrl =
 constexpr const char* kPrecipFlagUrl =
     "https://mrms.ncep.noaa.gov/2D/PrecipFlag/"
     "MRMS_PrecipFlag.latest.grib2.gz";
+// The same products on the public NOAA MRMS bucket (sci::aws::kMrmsBucket),
+// read through the shared S3 code used by the Level II/III daemons. Keys are
+// CONUS/<product>/<YYYYMMDD>/MRMS_<product>_<YYYYMMDD-HHMMSS>.grib2.gz. The NCEP
+// .latest URLs above are the fallback when S3 is unreachable.
+constexpr const char* kReflectivityS3Product = "MergedReflectivityComposite_00.50";
+constexpr const char* kPrecipFlagS3Product = "PrecipFlag_00.00";
 
 constexpr int16_t kReflectivityProductCode = 110;  // category: reflectivity
 constexpr int16_t kPrecipProductCode = 177;        // category: hydrometeor_classification
@@ -279,7 +288,8 @@ struct HrrrProfile {
 
 struct ProductSpec {
     const char* id;
-    const char* url;
+    const char* url;        // NCEP fallback
+    const char* s3Product;  // product directory on the MRMS bucket
     const char* metadataProduct;
     int16_t productCode;
     float qmin;
@@ -287,12 +297,12 @@ struct ProductSpec {
 };
 
 const ProductSpec kReflectivitySpec = {
-    "reflectivity", kReflectivityUrl, "reflectivity",
+    "reflectivity", kReflectivityUrl, kReflectivityS3Product, "reflectivity",
     kReflectivityProductCode, -33.0f, 94.5f
 };
 
 const ProductSpec kPrecipSpec = {
-    "precipitation_type", kPrecipFlagUrl, "hydrometeor_classification",
+    "precipitation_type", kPrecipFlagUrl, kPrecipFlagS3Product, "hydrometeor_classification",
     kPrecipProductCode, 0.0f, 255.0f
 };
 
@@ -301,7 +311,7 @@ const ProductSpec kPrecipSpec = {
 // the MRMS pseudo-station product it is not gated by the MRMS precip footprint
 // or by national reflectivity.
 const ProductSpec kPrecipFullSpec = {
-    "precipitation_type_full", kPrecipFlagUrl, "hydrometeor_classification",
+    "precipitation_type_full", kPrecipFlagUrl, kPrecipFlagS3Product, "hydrometeor_classification",
     kPrecipProductCode, 0.0f, 255.0f
 };
 
@@ -736,6 +746,93 @@ bool fetchCompressedUrl(const std::string& url, std::string& out) {
     logError("Valid gzip payload unavailable after " +
              std::to_string(kPayloadAttempts) + " attempts for " + url);
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// Public NOAA buckets through the shared sci::aws code. run() creates the
+// client after taking an SDK reference and clears it before releasing it.
+// SC_MRMS_NCEP_ONLY=1 skips S3 and reads only the NCEP/NOMADS HTTPS servers.
+std::shared_ptr<Aws::S3::S3Client> g_s3;
+
+Aws::S3::S3Client* noaaS3() {
+    if (mrmsEnv("MRMS_NCEP_ONLY") != nullptr) return nullptr;
+    return g_s3.get();
+}
+
+std::string utcDate(std::time_t t) {
+    std::tm tm{};
+    gmtime_r(&t, &tm);
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d",
+                  tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    return buf;
+}
+
+// Newest key of one MRMS product on the bucket. The last key seen per product
+// is the next listing's start-after, so steady-state polls list only new files.
+bool latestMrmsKey(Aws::S3::S3Client& s3, const std::string& product,
+                   std::string& key) {
+    static std::mutex mutex;
+    static std::map<std::string, std::string> lastKey;
+    std::lock_guard<std::mutex> lock(mutex);
+
+    std::string& known = lastKey[product];
+    const std::time_t now = std::time(nullptr);
+    // Yesterday too, for a fresh start just after 00 UTC.
+    for (std::time_t day : {now, now - 86400}) {
+        sci::aws::ListOptions options;
+        options.start_after = known;
+        const std::string prefix = "CONUS/" + product + "/" + utcDate(day) + "/";
+        const auto listing = sci::aws::list_objects(s3, sci::aws::kMrmsBucket, prefix, options);
+        if (!listing.ok) {
+            logError("MRMS listing failed for " +
+                     sci::aws::s3_uri(sci::aws::kMrmsBucket, prefix) + ": " + listing.error);
+            return false;
+        }
+        for (const auto& obj : listing.objects) {
+            if (obj.key.size() > 9 && obj.key.compare(obj.key.size() - 9, 9, ".grib2.gz") == 0 &&
+                obj.key > known) {
+                known = obj.key;
+            }
+        }
+        if (!known.empty()) break;
+    }
+    if (known.empty()) return false;
+    key = known;
+    return true;
+}
+
+// Newest MRMS GRIB2 for `product` from the bucket, gunzipped into `out`.
+bool fetchMrmsFromS3(const std::string& product, std::string& out) {
+    Aws::S3::S3Client* s3 = noaaS3();
+    if (!s3) return false;
+    std::string key;
+    if (!latestMrmsKey(*s3, product, key)) return false;
+
+    constexpr int kAttempts = 3;
+    for (int attempt = 1; attempt <= kAttempts; ++attempt) {
+        std::string compressed;
+        std::string error;
+        if (sci::aws::get_object(*s3, sci::aws::kMrmsBucket, key, compressed, &error)) {
+            if (inflateGzip(compressed, out, false)) return true;
+            error = "invalid gzip payload (bytes=" + std::to_string(compressed.size()) + ")";
+        }
+        if (attempt < kAttempts) {
+            logInfo("Retry " + std::to_string(attempt) + "/2 for " +
+                    sci::aws::s3_uri(sci::aws::kMrmsBucket, key) + " (" + error + ")");
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+        }
+    }
+    return false;
+}
+
+// HRRR wrfprs objects on the bucket mirror the NOMADS layout:
+// hrrr.<YYYYMMDD>/conus/hrrr.t<HH>z.wrfprsf<FF>.grib2 (+ .idx).
+bool getHrrrObject(const std::string& key, std::string& out,
+                   const sci::aws::GetOptions& options = {}) {
+    Aws::S3::S3Client* s3 = noaaS3();
+    if (!s3) return false;
+    return sci::aws::get_object(*s3, sci::aws::kHrrrBucket, key, out, nullptr, options);
 }
 
 bool getLongValue(codes_handle* handle, const char* key, long& value) {
@@ -1672,28 +1769,42 @@ bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
         if (!cachedKey.empty() && cachedKey == keyBuf && !cachedGrib.empty()) {
             grib = cachedGrib;
         } else {
-            std::ostringstream invUrl;
-            invUrl << kHrrrPressureBaseUrl << dateBuf << "/conus/hrrr.t"
-                   << std::setfill('0') << std::setw(2) << cycleTm.tm_hour
-                   << "z.wrfprsf" << std::setw(2) << fileIndex << ".grib2.idx";
+            std::ostringstream fileName;
+            fileName << "hrrr.t" << std::setfill('0') << std::setw(2) << cycleTm.tm_hour
+                     << "z.wrfprsf" << std::setw(2) << fileIndex << ".grib2";
+            const std::string s3Key =
+                std::string("hrrr.") + dateBuf + "/conus/" + fileName.str();
+            const std::string gribUrl =
+                std::string(kHrrrPressureBaseUrl) + dateBuf + "/conus/" + fileName.str();
+
+            // Inventory and byte ranges come from the same source: the S3
+            // bucket first, NOMADS when the cycle is not there yet.
             std::string inventory;
-            if (!downloadUrlOnceQuiet404(invUrl.str(), inventory)) continue;
+            bool fromS3 = getHrrrObject(s3Key + ".idx", inventory);
+            if (!fromS3 && !downloadUrlOnceQuiet404(gribUrl + ".idx", inventory)) continue;
 
             std::vector<HrrrByteRange> ranges;
             if (!parseHrrrProfileRanges(inventory, ranges)) {
-                logError("Cannot locate all nine TMP levels in " + invUrl.str());
+                logError("Cannot locate all nine TMP levels in " +
+                         (fromS3 ? sci::aws::s3_uri(sci::aws::kHrrrBucket, s3Key) : gribUrl) +
+                         ".idx");
                 continue;
             }
 
-            std::ostringstream gribUrl;
-            gribUrl << kHrrrPressureBaseUrl << dateBuf << "/conus/hrrr.t"
-                    << std::setfill('0') << std::setw(2) << cycleTm.tm_hour
-                    << "z.wrfprsf" << std::setw(2) << fileIndex << ".grib2";
             std::string payload;
             bool ok = true;
             for (const HrrrByteRange& range : ranges) {
                 std::string part;
-                if (!downloadUrlRange(gribUrl.str(), range.start, range.end, part)) {
+                bool got = false;
+                if (fromS3) {
+                    sci::aws::GetOptions options;
+                    options.range = std::make_pair(static_cast<std::uint64_t>(range.start),
+                                                   static_cast<std::uint64_t>(range.end));
+                    got = getHrrrObject(s3Key, part, options);
+                } else {
+                    got = downloadUrlRange(gribUrl, range.start, range.end, part);
+                }
+                if (!got) {
                     ok = false;
                     break;
                 }
@@ -4186,7 +4297,11 @@ bool validateGridRda(const fs::path& path, const ProductSpec& spec,
 
 bool fetchProduct(const ProductSpec& spec, GribData& data) {
     std::string grib;
-    if (!fetchCompressedUrl(spec.url, grib)) return false;
+    if (!fetchMrmsFromS3(spec.s3Product, grib)) {
+        if (noaaS3()) logInfo(std::string("MRMS ") + spec.s3Product +
+                              " unavailable on S3; using NCEP");
+        if (!fetchCompressedUrl(spec.url, grib)) return false;
+    }
     return decodeGrib(grib, data);
 }
 
@@ -4500,6 +4615,15 @@ int run(int argc, char** argv) {
         logError("curl_global_init failed");
         return 1;
     }
+
+    // MRMS and HRRR objects come from the public NOAA buckets through the
+    // shared sci::aws code; NCEP/NOMADS HTTPS (curl) is the fallback and the
+    // only source for the HRRR surface subset and METARs.
+    sci::aws::SdkGuard awsSdk;
+    struct S3ClientReset {
+        ~S3ClientReset() { g_s3.reset(); }  // before awsSdk shuts the SDK down
+    } s3ClientReset;
+    g_s3 = sci::aws::make_public_s3_client();
 
     const bool verbose = mrmsEnv("MRMS_VERBOSE") != nullptr;
     (void)verbose;

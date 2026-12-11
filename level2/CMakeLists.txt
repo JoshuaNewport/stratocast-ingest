@@ -3,7 +3,6 @@
 find_package(CURL REQUIRED)
 find_package(BZip2 REQUIRED)
 find_package(ZLIB REQUIRED)
-find_package(AWSSDK REQUIRED COMPONENTS s3 core)
 
 add_library(sci_l2 STATIC
     src/RadarParser.cpp
@@ -22,13 +21,11 @@ add_library(sci::l2 ALIAS sci_l2)
 
 target_include_directories(sci_l2 PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${AWSSDK_INCLUDE_DIRS}
 )
 target_link_libraries(sci_l2
     PUBLIC
         sci_core
-        aws-cpp-sdk-s3
-        aws-cpp-sdk-core
+        sci_aws
         CURL::libcurl
         BZip2::BZip2
         Threads::Threads

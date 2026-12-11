@@ -1,23 +1,24 @@
-# TODO after the merge
+# Open items
 
-Items found while merging `nexrad-levelii-pipeline` and `leveliii_processor`
-that were deliberately left for later, so that this pass changes no output.
+Known follow-ups, deliberately left out of earlier passes so that those
+changes did not alter output.
 
-## Components not unified into sci_core
+## Components still kept per family
 
-Only ThreadPool, the gzip helpers, AtomicFile and WebServer were shared
-without a behaviour change. These still exist once per family because the
-two copies differ in behaviour or interface:
+Shared today: ThreadPool, BufferPool, the gzip helpers, AtomicFile and
+WebServer in `sci_core`; SDK lifetime, S3 clients, listings and downloads in
+`sci_aws`. These still exist once per family because the copies differ in
+behaviour or interface:
 
 - **FrameStorageManager** (`sci::l2` / `sci::l3`): different index schemas
   (`levelii_frames` via `DatabaseUtils` vs `frames` with prepared
   statements), different async writer and cleanup models (filesystem walk vs
   index-driven).
-- **BackgroundFrameFetcher**: Level II scans S3 with buffer pools; Level III
-  adds cadence-adaptive polling, SQS discovery and single-site precip type.
+- **BackgroundFrameFetcher**: both use `sci_aws` for S3 I/O, but Level II
+  scans per station/day while Level III adds cadence-adaptive polling, SQS
+  discovery and single-site precip type.
 - **AdminAPI / AdminServer**: different routes and parameter extraction
   (handled today by `WebServer::ParamMode`).
-- **AWSInitializer**: Level II is an async singleton; Level III is RAII.
 - **TerminalUI**, **Version.h**, Level II `DatabaseUtils` vs Level III
   `ProductDatabase`.
 
@@ -47,9 +48,11 @@ two copies differ in behaviour or interface:
 
 ## Build and layout
 
-- `sci_l3` bundles the AWS SDK with the RDA reader/writer, so
-  `stratocast-mrms` cannot be built without the AWS SDK. Split the RDA
-  format code into its own small library.
+- `sci_l3` bundles the SQS client with the RDA reader/writer. MRMS now uses
+  `sci_aws` directly, so the AWS SDK is a hard dependency anyway, but the RDA
+  format code would still be cleaner as its own small library.
+- MRMS still uses curl for the HRRR surface subset (NOMADS `filter_hrrr_sub`
+  has no S3 equivalent), METARs and the NCEP/NOMADS fallbacks.
 - `stratocast-l3` renders its terminal UI every 500 ms even when stdout is
   not a terminal (journald); Level II already checks `isatty`.
 - `stratocast-l3`'s `main.cpp` defines its signal handler inside
@@ -60,7 +63,7 @@ two copies differ in behaviour or interface:
 
 ## Tests
 
-- No Level III or MRMS tests exist. Add an `l3-convert` regression test
+- No Level III or MRMS tests exist (`tests/aws` only covers `sci_aws` offline). Add an `l3-convert` regression test
   once a small set of Level III sample products is tracked.
 - Level II `FrameStorageManager::has_timestamp_product` builds SQL by string
   concatenation; switch to a prepared statement.

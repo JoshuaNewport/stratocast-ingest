@@ -1,3 +1,3 @@
 #pragma once
 
-#define LEVEL3_PIPELINE_VERSION "1.1.0"
+#define SC_L3_VERSION "1.1.0"

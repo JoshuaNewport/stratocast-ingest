@@ -1,10 +1,9 @@
 /*
- * Level II Data Fetcher - Standalone background service
+ * stratocast-l2 - NEXRAD Level II ingest daemon.
  *
- * Handles NEXRAD Level II data fetching from AWS S3
- * in a separate process to avoid resource conflicts.
- *
- * Run as a separate daemon/service alongside radar_server.
+ * Polls the public Level II bucket through the shared sci::aws library and
+ * writes tilt and volumetric .RDA frames to $SC_DATA_ROOT/l2. Runs alongside
+ * stratocast-l3 and stratocast-mrms; the data server reads all three roots.
  */
 
 #include <iostream>

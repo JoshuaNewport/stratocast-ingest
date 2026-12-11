@@ -144,7 +144,7 @@ void test_ray_wrapping() {
 
 int main() {
     std::cout << "=" << std::string(60, '=') << "\n";
-    std::cout << "FRAME STORAGE TEST SUITE FOR LEVELII PROCESSOR\n";
+    std::cout << "FRAME STORAGE TEST SUITE FOR STRATOCAST-L2\n";
     std::cout << "=" << std::string(60, '=') << "\n";
     
     test_bitmask_encoding();

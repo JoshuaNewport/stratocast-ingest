@@ -87,6 +87,7 @@ Each is `SC_` plus its deprecated `MRMS_` name.
 | Variable | Meaning |
 | --- | --- |
 | `SC_MRMS_VERBOSE` | Verbose logging |
+| `SC_MRMS_NCEP_ONLY` | Read MRMS and HRRR profiles from NCEP/NOMADS HTTPS only, skipping the `noaa-mrms-pds` / `noaa-hrrr-bdp-pds` S3 buckets |
 | `SC_MRMS_SKIP_HRRR` | Skip all HRRR fetching |
 | `SC_MRMS_SKIP_HRRR_PROFILE` | Skip the HRRR pressure-level temperature profile |
 | `SC_MRMS_SKIP_METAR` | Skip METAR present-weather votes |

@@ -3,7 +3,7 @@
 find_package(ZLIB REQUIRED)
 find_package(BZip2 REQUIRED)
 find_package(CURL REQUIRED)
-find_package(AWSSDK REQUIRED COMPONENTS s3 sqs core)
+find_package(AWSSDK REQUIRED COMPONENTS sqs core)
 find_package(nlohmann_json QUIET)
 
 add_library(sci_l3 STATIC
@@ -17,9 +17,7 @@ add_library(sci_l3 STATIC
     src/ProductDatabase.cpp
     # Storage and utilities
     src/util/FrameStorageManager.cpp
-    src/util/BufferPool.cpp
-    # AWS fetching
-    src/aws/AWSInitializer.cpp
+    # AWS fetching (S3 plumbing comes from sci_aws)
     src/aws/BackgroundFrameFetcher.cpp
     # Admin API and terminal UI
     src/admin/AdminAPI.cpp
@@ -35,7 +33,7 @@ target_include_directories(sci_l3 PUBLIC
 target_link_libraries(sci_l3
     PUBLIC
         sci_core
-        aws-cpp-sdk-s3
+        sci_aws
         aws-cpp-sdk-sqs
         aws-cpp-sdk-core
         Threads::Threads

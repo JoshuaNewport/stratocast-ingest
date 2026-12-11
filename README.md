@@ -1,16 +1,17 @@
 # StratoCast Ingest
 
 Ingest daemons and tools that turn NEXRAD Level II, NEXRAD Level III and
-MRMS data into the `.RDA` frames the StratoCast client reads. This repository
-merges the former `nexrad-levelii-pipeline` and `leveliii_processor`
-projects into one CMake build with a shared core library.
+MRMS data into the `.RDA` frames the StratoCast client reads. Three daemons
+share one CMake build, a core library and one AWS library: Level II and
+Level III read the public NEXRAD buckets, MRMS reads the public MRMS and HRRR
+buckets (with NCEP/NOMADS as fallback), and each writes its own data root.
 
 **Disclaimer**: this is an independent, community-driven implementation. Its
 output is **not guaranteed** to match official or production NEXRAD/MRMS
 processing. It is **experimental** and must not be used for operational or
 safety-critical meteorological purposes.
 
-![Pipeline Diagram](./docs/images/pipeline_diagram.png)
+![How stratocast-ingest works](./docs/images/pipeline_diagram.png)
 
 ## Layout
 
@@ -19,27 +20,31 @@ stratocast-ingest/
 ├── CMakeLists.txt        top-level build (SCI_BUILD_L2/L3/MRMS, ENABLE_TESTING)
 ├── CMakePresets.json     release, dev, asan, aws
 ├── cmake/                shared compiler / LTO / -march settings
-├── core/                 libsci_core   (sci::core)  ThreadPool, gzip, AtomicFile,
-│                                                    WebServer, DataRoot, Env
+├── core/                 libsci_core   (sci::core)  ThreadPool, BufferPool, gzip,
+│                                                    AtomicFile, WebServer, DataRoot, Env
+├── aws/                  libsci_aws    (sci::aws)   SDK lifetime, anonymous S3 clients,
+│                                                    paged listings, object/byte-range reads
 ├── level2/               libsci_l2     (sci::l2)    Level II parser, volumes, storage, S3 fetcher
 ├── level3/               libsci_l3     (sci::l3)    Level III parser, RDA I/O, storage, S3/SQS fetcher
 ├── mrms/                 libsci_mrms   (sci::mrms)  MRMS GRIB2 -> RDA (needs ecCodes)
 ├── apps/
-│   ├── stratocast-l2/    Level II daemon        (was nexrad_pipeline)
-│   ├── stratocast-l3/    Level III daemon       (was level3_pipeline)
-│   ├── stratocast-mrms/  MRMS daemon            (was mrms_processor)
+│   ├── stratocast-l2/    Level II daemon
+│   ├── stratocast-l3/    Level III daemon
+│   ├── stratocast-mrms/  MRMS daemon
 │   └── tools/
-│       ├── l2-convert/   offline Level II -> RDA (was process_to_volumetric)
-│       └── l3-convert/   offline Level III -> RDA (was process_level3)
+│       ├── l2-convert/   offline Level II -> RDA
+│       └── l3-convert/   offline Level III -> RDA
 ├── third_party/          cpp-httplib (single copy)
-├── tests/                core and Level II tests, tests/data/l2 sample volumes
-├── python/               RDA render / dump helpers
+├── tests/                core, AWS and Level II tests, tests/data/l2 sample volumes
+├── python/               RDA render / dump helpers, system diagram generator
 ├── deploy/               systemd units and environment template
 └── docs/                 build, running, ports/env, formats, per-family docs
 ```
 
-Each binary links only `sci_core` and the library of its own family.
-`sci_mrms` uses the Level III RDA writer internally.
+Each binary links `sci_core`, `sci_aws` and the library of its own family.
+All S3 access (client setup, listings, downloads) goes through `sci_aws`;
+only the Level III SQS consumer is family-specific. `sci_mrms` uses the
+Level III RDA writer internally.
 
 ## Quick start
 

@@ -48,6 +48,9 @@ endif()
 
 add_subdirectory(third_party)
 add_subdirectory(core)
+if(SCI_BUILD_L2 OR SCI_BUILD_L3)
+    add_subdirectory(aws)
+endif()
 
 if(SCI_BUILD_L2)
     add_subdirectory(level2)

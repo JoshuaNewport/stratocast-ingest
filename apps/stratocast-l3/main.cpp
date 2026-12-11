@@ -12,7 +12,7 @@
 #include "sci/l3/FrameStorageManager.h"
 #include "sci/l3/admin/AdminServer.h"
 #include "sci/l3/TerminalUI.h"
-#include "sci/l3/AWSInitializer.h"
+#include "sci/aws/Sdk.h"
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
 #include "sci/core/DataRoot.h"
@@ -94,8 +94,8 @@ int main(int argc, char* argv[]) {
     signal(SIGTERM, signal_handler);
 
     try {
-        // Initialize AWS SDK
-        AWSInitializer aws_init;
+        // AWS SDK lifetime (shared sci::aws library); outlives every client.
+        sci::aws::SdkGuard aws_sdk;
 
         const std::string level3_data_path = sci::core::resolve_data_dir("l3", cmd_data_dir).string();
         const std::string mrms_data_path = sci::core::resolve_data_dir("mrms", cmd_mrms_data_dir).string();

@@ -17,15 +17,12 @@
 #include <cstring>
 #include <fstream>
 #include <cstdlib>
-#include <aws/s3/S3Client.h>
-#include <aws/s3/model/ListObjectsV2Request.h>
-#include <aws/s3/model/GetObjectRequest.h>
-#include <aws/core/utils/DateTime.h>
+#include "sci/aws/S3.h"
 
 namespace sci::l2 {
 
 namespace {
-    static const char* NEXRAD_BUCKET = "unidata-nexrad-level2";
+    const char* const NEXRAD_BUCKET = sci::aws::kNexradLevel2Bucket;
 
     /**
      * ScanGuard - RAII class to track active station scans
@@ -63,81 +60,6 @@ void BackgroundFrameFetcher::log_error(const std::string& msg) const {
 // ============================================================================
 // BufferPool Implementation
 // ============================================================================
-
-BufferPool::BufferPool(size_t num_buffers, size_t buffer_size) : buffer_size_(buffer_size) {
-    for (size_t i = 0; i < num_buffers; ++i) {
-        auto buf = std::make_unique<std::vector<uint8_t>>();
-        buf->reserve(buffer_size_);
-        available_.push(buf.get());
-        buffers_.push_back(std::move(buf));
-    }
-}
-
-std::vector<uint8_t>* BufferPool::acquire() {
-    std::unique_lock<std::mutex> lock(mutex_);
-    if (logging_enabled_) {
-        std::cout << "📥 BufferPool: acquiring buffer (available: " << available_.size() 
-                  << ", in_use: " << in_use_.size() << ")" << std::endl;
-    }
-    cv_.wait(lock, [this] { return !available_.empty() || stop_; });
-    if (stop_ && available_.empty()) {
-        if (logging_enabled_) {
-            std::cout << "📥 BufferPool: acquisition failed (shutting down)" << std::endl;
-        }
-        return nullptr;
-    }
-    auto* buf = available_.front();
-    available_.pop();
-    in_use_.insert(buf);
-    return buf;
-}
-
-void BufferPool::release(std::vector<uint8_t>* buffer) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (buffer) {
-        if (in_use_.find(buffer) == in_use_.end()) {
-            if (logging_enabled_) {
-                std::cerr << "⚠️  BufferPool: warning - double-release or untracked buffer release attempted" << std::endl;
-            }
-            return;
-        }
-        
-        in_use_.erase(buffer);
-        
-        // Optimization: Shrink if buffer grew significantly beyond initial reservation
-        // This reclaims memory after processing unusually large compressed frames
-        if (buffer->capacity() > buffer_size_ * 2) {
-            std::vector<uint8_t>().swap(*buffer);
-            buffer->reserve(buffer_size_);
-        } else {
-            buffer->clear();
-        }
-        
-        if (!stop_) {
-            available_.push(buffer);
-            if (logging_enabled_) {
-                std::cout << "📤 BufferPool: released buffer (available: " << available_.size() 
-                          << ", in_use: " << in_use_.size() << ")" << std::endl;
-            }
-            cv_.notify_one();
-        } else {
-            if (logging_enabled_) {
-                std::cout << "📤 BufferPool: buffer dropped because pool is shut down" << std::endl;
-            }
-        }
-    }
-}
-
-void BufferPool::shutdown() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (logging_enabled_) {
-            std::cout << "🛑 BufferPool: shutting down (outstanding: " << in_use_.size() << ")" << std::endl;
-        }
-        stop_ = true;
-    }
-    cv_.notify_all();
-}
 
 // ============================================================================
 // BackgroundFrameFetcher Implementation
@@ -356,13 +278,11 @@ void BackgroundFrameFetcher::discovery_loop() {
                 prefixes.push_back(buf);
 
                 for (const auto& day_prefix : prefixes) {
-                    Aws::S3::Model::ListObjectsV2Request list_req;
-                    list_req.WithBucket(NEXRAD_BUCKET).WithPrefix(day_prefix).WithDelimiter("/");
-
-                    auto list_outcome = s3_client->ListObjectsV2(list_req);
-                    if (list_outcome.IsSuccess()) {
-                        for (const auto& prefix : list_outcome.GetResult().GetCommonPrefixes()) {
-                            std::string p = prefix.GetPrefix();
+                    sci::aws::ListOptions list_opts;
+                    list_opts.delimiter = "/";
+                    auto listing = sci::aws::list_objects(*s3_client, NEXRAD_BUCKET, day_prefix, list_opts);
+                    if (listing.ok) {
+                        for (const auto& p : listing.common_prefixes) {
                             // Prefix is "YYYY/MM/DD/STATION/"
                             size_t last_slash = p.find_last_of('/', p.size() - 2);
                             if (last_slash != std::string::npos) {
@@ -491,8 +411,6 @@ void BackgroundFrameFetcher::cleanup_loop() {
 }
 
 void BackgroundFrameFetcher::process_discovery_batch(const DiscoveryBatch& batch, const FrameFetcherConfig& config, std::shared_ptr<BufferPool> buffer_pool) {
-    using namespace Aws::S3::Model;
-
     auto s3_client = AWSInitializer::instance().get_s3_client();
     if (!s3_client || !buffer_pool) return;
 
@@ -503,37 +421,23 @@ void BackgroundFrameFetcher::process_discovery_batch(const DiscoveryBatch& batch
     for (const auto& item : batch.items) {
         if (is_stopped()) break;
 
-        GetObjectRequest get_req;
-        get_req.WithBucket(item.bucket).WithKey(item.key);
+        ScopedBuffer raw_data(buffer_pool);
+        if (!raw_data.valid()) continue;
 
-        auto get_outcome = s3_client->GetObject(get_req);
-        if (!get_outcome.IsSuccess()) {
-            this->log_error("Failed to get object " + item.key + ": " + get_outcome.GetError().GetMessage());
+        sci::aws::GetOptions get_opts;
+        get_opts.should_stop = is_stopped;
+        std::string fetch_error;
+        if (!sci::aws::get_object(*s3_client, item.bucket, item.key, *raw_data, &fetch_error, get_opts)) {
+            if (is_stopped()) break;
+            this->log_error("Failed to get object " + item.key + ": " + fetch_error);
             frames_failed_.fetch_add(1);
-            
+
             {
                 std::lock_guard<std::mutex> lock(stats_mutex_);
                 station_stats_[item.station].frames_failed++;
                 station_stats_[item.station].last_fetch_timestamp = std::chrono::system_clock::now().time_since_epoch().count();
             }
             continue;
-        }
-
-        auto result = get_outcome.GetResultWithOwnership();
-        auto& stream = result.GetBody();
-        
-        ScopedBuffer raw_data(buffer_pool);
-        if (!raw_data.valid()) continue;
-        raw_data->clear();
-        
-        char temp_buf[65536];
-        while (!is_stopped()) {
-            stream.read(temp_buf, sizeof(temp_buf));
-            std::streamsize bytes_read = stream.gcount();
-            if (bytes_read > 0) {
-                raw_data->insert(raw_data->end(), temp_buf, temp_buf + bytes_read);
-            }
-            if (!stream) break;
         }
 
         if (is_stopped()) break;
@@ -742,8 +646,6 @@ void BackgroundFrameFetcher::process_discovery_batch(const DiscoveryBatch& batch
 }
 
 void BackgroundFrameFetcher::fetch_frame_for_station(const std::string& station) {
-    using namespace Aws::S3::Model;
-    
     // Tracking active scans for 150+ stations efficiency
     ScanGuard guard(station, active_scans_, active_scans_mutex_);
     this->log_info("Starting discovery scan for station: " + station);
@@ -775,20 +677,15 @@ void BackgroundFrameFetcher::fetch_frame_for_station(const std::string& station)
             last_key = station_stats_[station].last_processed_key;
         }
 
-        std::vector<Aws::S3::Model::Object> objects;
+        std::vector<sci::aws::ObjectInfo> objects;
         for (const auto& date_prefix : prefixes) {
-            ListObjectsV2Request list_req;
-            list_req.WithBucket(NEXRAD_BUCKET).WithPrefix(date_prefix);
-            if (!last_key.empty()) {
-                list_req.WithStartAfter(last_key);
-            }
-
-            auto list_outcome = s3_client->ListObjectsV2(list_req);
-            if (list_outcome.IsSuccess()) {
-                auto contents = list_outcome.GetResult().GetContents();
-                objects.insert(objects.end(), contents.begin(), contents.end());
+            sci::aws::ListOptions list_opts;
+            list_opts.start_after = last_key;
+            auto listing = sci::aws::list_objects(*s3_client, NEXRAD_BUCKET, date_prefix, list_opts);
+            if (listing.ok) {
+                objects.insert(objects.end(), listing.objects.begin(), listing.objects.end());
             } else {
-                this->log_error("Failed to list S3 objects for " + station + " (" + date_prefix + "): " + list_outcome.GetError().GetMessage());
+                this->log_error("Failed to list S3 objects for " + station + " (" + date_prefix + "): " + listing.error);
             }
         }
 
@@ -796,7 +693,7 @@ void BackgroundFrameFetcher::fetch_frame_for_station(const std::string& station)
 
         // Sort by key (which is chronological for NEXRAD)
         std::sort(objects.begin(), objects.end(), [](const auto& a, const auto& b) {
-            return a.GetKey() < b.GetKey();
+            return a.key < b.key;
         });
 
         int max_frames = 30;
@@ -807,7 +704,7 @@ void BackgroundFrameFetcher::fetch_frame_for_station(const std::string& station)
             catchup = config_.catchup_enabled;
         }
         
-        std::vector<Aws::S3::Model::Object> target_objects;
+        std::vector<sci::aws::ObjectInfo> target_objects;
         if (last_key.empty()) {
             if (catchup) {
                 // Take up to max_frames of the LATEST objects if we're catching up
@@ -831,7 +728,7 @@ void BackgroundFrameFetcher::fetch_frame_for_station(const std::string& station)
         for (const auto& obj : target_objects) {
             if (should_stop_.load()) break;
             
-            std::string key = obj.GetKey();
+            const std::string& key = obj.key;
             
             std::string filename = key.substr(key.find_last_of('/') + 1);
             if (filename.find("_MDM") != std::string::npos || filename.size() < 20) continue;

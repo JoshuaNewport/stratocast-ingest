@@ -21,6 +21,11 @@ sci_add_test(core_atomic_file core/test_atomic_file.cpp LIBS sci_core)
 sci_add_test(core_data_root   core/test_data_root.cpp   LIBS sci_core)
 sci_add_test(core_env         core/test_env.cpp         LIBS sci_core)
 
+# ----------------------------------------------------------------- aws ----
+if(TARGET sci_aws)
+    sci_add_test(aws_s3_helpers aws/test_s3_helpers.cpp LIBS sci_aws)
+endif()
+
 # ------------------------------------------------------------ Level II ----
 if(SCI_BUILD_L2)
     set(L2_DATA ${SCI_TEST_DATA_DIR}/l2)

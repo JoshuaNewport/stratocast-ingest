@@ -6,13 +6,9 @@
 #include "sci/l3/BufferPool.h"
 #include "sci/l3/RdaReader.h"
 #include "sci/l3/RdaWriter.h"
-#include <aws/s3/S3Client.h>
-#include <aws/s3/model/ListObjectsV2Request.h>
-#include <aws/s3/model/GetObjectRequest.h>
+#include "sci/aws/S3.h"
 #include <aws/sqs/model/ReceiveMessageRequest.h>
 #include <aws/sqs/model/DeleteMessageRequest.h>
-#include <aws/core/auth/AWSCredentialsProvider.h>
-#include <aws/core/client/ClientConfiguration.h>
 #include <aws/core/utils/StringUtils.h>
 #include <iomanip>
 #include <iostream>
@@ -30,7 +26,7 @@
 
 namespace sci::l3 {
 
-static const char* NEXRAD_LEVEL3_BUCKET = "unidata-nexrad-level3";
+static const char* const NEXRAD_LEVEL3_BUCKET = sci::aws::kNexradLevel3Bucket;
 
 static std::string get_s3_station_id(const std::string& radarId) {
     size_t siteIdIndex = std::max<size_t>(radarId.length(), 3u) - 3u;
@@ -40,7 +36,7 @@ static std::string get_s3_station_id(const std::string& radarId) {
 namespace {
 
 // Single-site precipitation type is sampled from the full-domain consensus
-// grid produced by mrms_processor. It uses the same votes as the MRMS overlay
+// grid produced by stratocast-mrms. It uses the same votes as the MRMS overlay
 // but has no MRMS footprint gate; the local radar reflectivity is the only
 // visibility mask.
 constexpr int16_t kSingleSitePrecipProductCode = 177;  // HHC category
@@ -155,7 +151,7 @@ std::string findPrecipGridTimestamp(const std::string& basePath,
     return best;
 }
 
-// The full-domain type grid plus, when mrms_processor published it, the HRRR
+// The full-domain type grid plus, when stratocast-mrms published it, the HRRR
 // steering wind beside it (two 8-bit grid frames, m/s = (level - 128) / 2,
 // level 1 = no data).
 struct PrecipGridEntry {
@@ -572,35 +568,18 @@ BackgroundFrameFetcher::BackgroundFrameFetcher(
     // file actually size the pools below (they were loaded after, and ignored).
     load_config();
 
-    Aws::Client::ClientConfiguration aws_config;
-    aws_config.region = "us-east-1";
-    aws_config.connectTimeoutMs = 10000;
-    aws_config.requestTimeoutMs = 30000;
     // Discovery listings and downloads share one client; raise the pool so they
     // don't serialize on the SDK's default (~25) connection cap.
-    aws_config.maxConnections = 128;
-    aws_config.enableTcpKeepAlive = true;
-    
-    auto anon_creds_provider = std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
-    
-    s3_client_ = std::make_unique<Aws::S3::S3Client>(
-        anon_creds_provider,
-        aws_config,
-        Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
-        true
-    );
+    sci::aws::ClientOptions s3_options;
+    s3_options.max_connections = 128;
+    s3_client_ = sci::aws::make_public_s3_client(s3_options);
 
     // Discovery listings use their own client + connection pool so that
     // polling every product can never delay active GetObject fetches.
-    Aws::Client::ClientConfiguration disc_config = aws_config;
-    disc_config.maxConnections =
-        std::min<size_t>(32, std::max<size_t>(4, config_.max_concurrent_discoveries + 8));
-    discovery_s3_client_ = std::make_unique<Aws::S3::S3Client>(
-        anon_creds_provider,
-        disc_config,
-        Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
-        true
-    );
+    sci::aws::ClientOptions disc_options = s3_options;
+    disc_options.max_connections = static_cast<unsigned>(
+        std::min<size_t>(32, std::max<size_t>(4, config_.max_concurrent_discoveries + 8)));
+    discovery_s3_client_ = sci::aws::make_public_s3_client(disc_options);
 
     // Enough pooled buffers that workers never serialize on acquire(), even if
     // every fetch worker holds one while parsing.
@@ -616,11 +595,9 @@ BackgroundFrameFetcher::BackgroundFrameFetcher(
         // from the standard AWS provider chain (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY,
         // ~/.aws/credentials, or an attached IAM role) — the default chain is used
         // because the queue is private.
-        Aws::Client::ClientConfiguration sqs_config;
-        sqs_config.region = config_.aws_region;
-        sqs_config.connectTimeoutMs = 10000;
-        sqs_config.requestTimeoutMs = 30000;
-        sqs_config.enableTcpKeepAlive = true;
+        sci::aws::ClientOptions sqs_options;
+        sqs_options.region = config_.aws_region;
+        auto sqs_config = sci::aws::make_client_config(sqs_options);
         sqs_client_ = std::make_unique<Aws::SQS::SQSClient>(sqs_config);
         if (config_.sqs_queue_url.empty()) {
             log_error("use_sqs is enabled but sqs_queue_url is not configured; SQS polling disabled");
@@ -1019,31 +996,13 @@ std::tuple<bool, size_t, size_t, std::chrono::system_clock::time_point> Backgrou
         }
     }
 
-    Aws::Vector<Aws::S3::Model::Object> objects;
-    bool listing_ok = true;
-    std::string listing_error;
-    Aws::String continuation;
-    for (int page = 0; page < 10; ++page) {
-        Aws::S3::Model::ListObjectsV2Request list_req;
-        list_req.WithBucket(NEXRAD_LEVEL3_BUCKET).WithPrefix(prefix);
-        if (!continuation.empty()) {
-            list_req.SetContinuationToken(continuation);
-        } else if (!start_after.empty()) {
-            list_req.SetStartAfter(start_after);
-        }
-        discovery_listings_.fetch_add(1);
-        auto outcome = discovery_s3_client_->ListObjectsV2(list_req);
-        if (!outcome.IsSuccess()) {
-            listing_ok = false;
-            listing_error = outcome.GetError().GetMessage();
-            break;
-        }
-        const auto& page_objects = outcome.GetResult().GetContents();
-        objects.insert(objects.end(), page_objects.begin(), page_objects.end());
-        if (!outcome.GetResult().GetIsTruncated()) break;
-        continuation = outcome.GetResult().GetNextContinuationToken();
-        if (continuation.empty()) break;
-    }
+    sci::aws::ListOptions list_opts;
+    list_opts.start_after = start_after;
+    auto listing = sci::aws::list_objects(*discovery_s3_client_, NEXRAD_LEVEL3_BUCKET, prefix, list_opts);
+    discovery_listings_.fetch_add(static_cast<size_t>(listing.pages));
+    const bool listing_ok = listing.ok;
+    const std::string& listing_error = listing.error;
+    const auto& objects = listing.objects;
     size_t new_objects = 0;
     size_t total_objects = 0;
     std::chrono::system_clock::time_point newest_ts;
@@ -1081,7 +1040,7 @@ std::tuple<bool, size_t, size_t, std::chrono::system_clock::time_point> Backgrou
             const bool take_latest_only = latest_only && cold_start;
             
             for (const auto& obj : objects) {
-                std::string key = obj.GetKey();
+                const std::string& key = obj.key;
                 auto tp = get_time_point_from_key(key);
                 
                 if (tp < cutoff_time) {
@@ -1097,7 +1056,7 @@ std::tuple<bool, size_t, size_t, std::chrono::system_clock::time_point> Backgrou
                     item.station = station;
                     item.product = product;
                     item.key = key;
-                    item.last_modified = std::chrono::system_clock::time_point(std::chrono::seconds(obj.GetLastModified().Seconds()));
+                    item.last_modified = std::chrono::time_point_cast<std::chrono::seconds>(obj.last_modified);
                     
                     if (take_latest_only) {
                         if (!found_latest || tp > latest_time) {
@@ -1145,7 +1104,7 @@ std::tuple<bool, size_t, size_t, std::chrono::system_clock::time_point> Backgrou
         // Remember the newest key for this day so the next scan can StartAfter it.
         if (!objects.empty()) {
             std::lock_guard<std::mutex> lock(objects_mutex_);
-            last_key_by_prefix_[station_product][date_key] = objects.back().GetKey();
+            last_key_by_prefix_[station_product][date_key] = objects.back().key;
         }
 
         for (const auto& item : to_process) {
@@ -1253,39 +1212,20 @@ bool BackgroundFrameFetcher::fetch_and_process(const DiscoveryItem& item) {
 
     log_info("Fetching " + item.key);
     
-    Aws::S3::Model::GetObjectRequest get_req;
-    get_req.WithBucket(NEXRAD_LEVEL3_BUCKET).WithKey(item.key);
-    
-    auto get_outcome = s3_client_->GetObject(get_req);
-    if (get_outcome.IsSuccess()) {
-        auto& body = get_outcome.GetResultWithOwnership().GetBody();
-        
-        ScopedBuffer raw_data(buffer_pool_);
-        if (!raw_data.valid()) {
-            frames_failed_.fetch_add(1);
-            {
-                std::lock_guard<std::mutex> lock(stats_mutex_);
-                station_failed_counts_[item.station]++;
-            }
-            return true;
+    ScopedBuffer raw_data(buffer_pool_);
+    if (!raw_data.valid()) {
+        frames_failed_.fetch_add(1);
+        {
+            std::lock_guard<std::mutex> lock(stats_mutex_);
+            station_failed_counts_[item.station]++;
         }
-        raw_data->clear();
-        
-        const size_t CHUNK_SIZE = 64 * 1024;
-        raw_data->reserve(CHUNK_SIZE * 20);
-        char temp_buf[CHUNK_SIZE];
-        while (body) {
-            body.read(temp_buf, CHUNK_SIZE);
-            std::streamsize bytes_read = body.gcount();
-            if (bytes_read > 0) {
-                if (raw_data->size() + bytes_read > raw_data->capacity()) {
-                    raw_data->reserve(raw_data->capacity() * 2);
-                }
-                raw_data->insert(raw_data->end(), temp_buf, temp_buf + bytes_read);
-            }
-            if (!body) break;
-        }
-        
+        return true;
+    }
+
+    std::string fetch_error;
+    const bool fetched = sci::aws::get_object(
+        *s3_client_, NEXRAD_LEVEL3_BUCKET, item.key, *raw_data, &fetch_error);
+    if (fetched) {
         if (raw_data->empty()) {
             frames_failed_.fetch_add(1);
             {
@@ -1477,7 +1417,7 @@ bool BackgroundFrameFetcher::fetch_and_process(const DiscoveryItem& item) {
             return true;
         }
     } else {
-        log_error("Failed to fetch " + item.key + ": " + get_outcome.GetError().GetMessage());
+        log_error("Failed to fetch " + item.key + ": " + fetch_error);
         frames_failed_.fetch_add(1);
         {
             std::lock_guard<std::mutex> lock(stats_mutex_);

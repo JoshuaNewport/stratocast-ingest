@@ -27,6 +27,7 @@ target_link_libraries(sci_mrms
         sci_core
     PRIVATE
         sci_l3              # RDA reader/writer and Level III frame types
+        sci_aws             # S3 access to the MRMS and HRRR buckets
         CURL::libcurl
         ${SCI_SQLITE3_TARGET}
         ZLIB::ZLIB

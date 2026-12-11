@@ -3,6 +3,7 @@ find_package(ZLIB REQUIRED)
 
 add_library(sci_core STATIC
     src/ThreadPool.cpp
+    src/BufferPool.cpp
     src/ZlibUtils.cpp
     src/AtomicFile.cpp
     src/WebServer.cpp

@@ -112,11 +112,11 @@ json AdminAPI::handle_get_metrics() {
     ).count();
     
     json metrics;
-    metrics["version"] = NEXRAD_PIPELINE_VERSION;
+    metrics["version"] = SC_L2_VERSION;
     
     if (fetcher_) {
         metrics = fetcher_->get_statistics();
-        metrics["version"] = NEXRAD_PIPELINE_VERSION;
+        metrics["version"] = SC_L2_VERSION;
         
         uint64_t fetched = metrics.value("frames_fetched", 0);
         uint64_t failed = metrics.value("frames_failed", 0);
@@ -164,7 +164,7 @@ json AdminAPI::handle_get_status() {
     return json{
         {"status", "operational"},
         {"fetcher_running", running},
-        {"version", NEXRAD_PIPELINE_VERSION},
+        {"version", SC_L2_VERSION},
         {"timestamp", std::time(nullptr)}
     };
 }

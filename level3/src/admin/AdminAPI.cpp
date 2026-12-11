@@ -120,11 +120,11 @@ json AdminAPI::handle_get_metrics() {
     ).count();
     
     json metrics;
-    metrics["version"] = LEVEL3_PIPELINE_VERSION;
+    metrics["version"] = SC_L3_VERSION;
     
     if (fetcher_) {
         metrics.merge_patch(fetcher_->get_statistics());
-        metrics["version"] = LEVEL3_PIPELINE_VERSION;
+        metrics["version"] = SC_L3_VERSION;
         
         uint64_t fetched = metrics.value("frames_fetched", 0);
         uint64_t failed = metrics.value("frames_failed", 0);
@@ -142,7 +142,7 @@ json AdminAPI::handle_get_metrics() {
         }
     } else {
         metrics = {
-            {"version", LEVEL3_PIPELINE_VERSION},
+            {"version", SC_L3_VERSION},
             {"frames_fetched", 0},
             {"frames_failed", 0},
             {"success_rate", 0.0},
@@ -173,7 +173,7 @@ json AdminAPI::handle_get_status() {
     return json{
         {"status", "operational"},
         {"fetcher_running", running},
-        {"version", LEVEL3_PIPELINE_VERSION},
+        {"version", SC_L3_VERSION},
         {"timestamp", std::time(nullptr)}
     };
 }
@@ -183,7 +183,7 @@ json AdminAPI::handle_get_config() {
     
     auto config = fetcher_->get_config();
     return json{
-        {"version", LEVEL3_PIPELINE_VERSION},
+        {"version", SC_L3_VERSION},
         {"scan_interval_seconds", config.scan_interval_seconds},
         {"max_frames_per_station", config.max_frames_per_station},
         {"thread_pool_size", config.thread_pool_size},

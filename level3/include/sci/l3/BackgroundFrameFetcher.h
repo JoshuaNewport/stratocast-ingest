@@ -105,10 +105,10 @@ private:
     std::shared_ptr<sci::core::ThreadPool> thread_pool_;
     std::shared_ptr<sci::core::ThreadPool> discovery_pool_;
     std::shared_ptr<BufferPool> buffer_pool_;
-    std::unique_ptr<Aws::S3::S3Client> s3_client_;
+    std::shared_ptr<Aws::S3::S3Client> s3_client_;
     // Dedicated client for discovery listings so polling can never starve
     // fetch connections (separate connection pool from s3_client_).
-    std::unique_ptr<Aws::S3::S3Client> discovery_s3_client_;
+    std::shared_ptr<Aws::S3::S3Client> discovery_s3_client_;
     // Push-mode client. Uses the default AWS credentials chain (env vars,
     // ~/.aws/credentials, IAM role) unlike the anonymous S3 clients above.
     std::unique_ptr<Aws::SQS::SQSClient> sqs_client_;
