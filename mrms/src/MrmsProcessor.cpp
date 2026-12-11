@@ -1746,6 +1746,114 @@ int profileAboveGroundMarginM() {
     return static_cast<int>(parsed);
 }
 
+// HRRR fields are scattered from the native 3 km grid onto the 0.01-degree
+// MRMS grid one native point per cell, so only about one cell in thirteen
+// gets a value. Every per-cell profile check then fails on missing data
+// rather than on the real column. Give each empty cell the 2 m temperature,
+// dewpoint, pressure-level temperatures and terrain of the nearest cell that
+// has HRRR data, all from that one cell, within MRMS_HRRR_PROFILE_FILL_CELLS
+// (Chebyshev distance; 0 disables). Cells that already have a value keep it.
+constexpr int kDefaultHrrrProfileFillCells = 4;
+
+int hrrrProfileFillCells() {
+    const char* value = mrmsEnv("MRMS_HRRR_PROFILE_FILL_CELLS");
+    if (value == nullptr || *value == '\0') return kDefaultHrrrProfileFillCells;
+    char* end = nullptr;
+    const long parsed = std::strtol(value, &end, 10);
+    if (end == value || parsed < 0 || parsed > 50) {
+        return kDefaultHrrrProfileFillCells;
+    }
+    return static_cast<int>(parsed);
+}
+
+void fillHrrrProfileGaps(const GribGrid& grid, std::vector<int16_t>& terrainM,
+                         HrrrProfile& profile) {
+    const int radius = hrrrProfileFillCells();
+    if (radius <= 0) {
+        logInfo("HRRR profile gap fill: off (MRMS_HRRR_PROFILE_FILL_CELLS=0)");
+        return;
+    }
+    const long ni = grid.ni;
+    const long nj = grid.nj;
+    if (ni <= 0 || nj <= 0) return;
+    const size_t count = static_cast<size_t>(ni) * static_cast<size_t>(nj);
+
+    std::vector<std::vector<int16_t>*> fields;
+    std::vector<int16_t> missing;
+    auto addField = [&](std::vector<int16_t>& field, int16_t missingValue) {
+        if (field.size() == count) {
+            fields.push_back(&field);
+            missing.push_back(missingValue);
+        }
+    };
+    addField(profile.t2mC, kMissingTemp);
+    addField(profile.t2mDewC, kMissingTemp);
+    for (auto& level : profile.levelC) addField(level, kMissingTemp);
+    addField(terrainM, kMissingTerrain);
+    if (fields.empty()) return;
+
+    // Two-pass Chebyshev distance transform that carries the index of the
+    // nearest seed cell, the same propagation the HRRR coverage fill uses.
+    constexpr uint8_t kFar = 255;
+    std::vector<uint8_t> distance(count, kFar);
+    std::vector<uint32_t> source(count, 0);
+    size_t seeds = 0;
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t f = 0; f < fields.size(); ++f) {
+            if ((*fields[f])[i] != missing[f]) {
+                distance[i] = 0;
+                source[i] = static_cast<uint32_t>(i);
+                ++seeds;
+                break;
+            }
+        }
+    }
+    if (seeds == 0) return;
+    auto relax = [&](size_t i, size_t from) {
+        if (distance[from] < kFar && distance[from] + 1 < distance[i]) {
+            distance[i] = static_cast<uint8_t>(distance[from] + 1);
+            source[i] = source[from];
+        }
+    };
+    const size_t stride = static_cast<size_t>(ni);
+    for (long row = 0; row < nj; ++row) {
+        for (long col = 0; col < ni; ++col) {
+            const size_t i = static_cast<size_t>(row) * stride + static_cast<size_t>(col);
+            if (row > 0) {
+                if (col > 0) relax(i, i - stride - 1);
+                relax(i, i - stride);
+                if (col < ni - 1) relax(i, i - stride + 1);
+            }
+            if (col > 0) relax(i, i - 1);
+        }
+    }
+    for (long row = nj - 1; row >= 0; --row) {
+        for (long col = ni - 1; col >= 0; --col) {
+            const size_t i = static_cast<size_t>(row) * stride + static_cast<size_t>(col);
+            if (row < nj - 1) {
+                if (col < ni - 1) relax(i, i + stride + 1);
+                relax(i, i + stride);
+                if (col > 0) relax(i, i + stride - 1);
+            }
+            if (col < ni - 1) relax(i, i + 1);
+        }
+    }
+
+    size_t filledCells = 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (distance[i] == 0 || distance[i] > radius) continue;
+        ++filledCells;
+        const size_t from = source[i];
+        for (size_t f = 0; f < fields.size(); ++f) {
+            std::vector<int16_t>& field = *fields[f];
+            if (field[i] == missing[f]) field[i] = field[from];
+        }
+    }
+    logInfo("HRRR profile gap fill: radius=" + std::to_string(radius) +
+            " seed-cells=" + std::to_string(seeds) +
+            " filled-cells=" + std::to_string(filledCells));
+}
+
 // Fills HrrrProfile::firstLevelAboveGround from the real HRRR orography.
 // MRMS_PROFILE_TERRAIN=0 skips it and restores the terrain-blind profile gate.
 void assignFirstLevelAboveGround(const std::vector<int16_t>& terrainM,
@@ -1858,6 +1966,7 @@ bool fetchHrrrTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
         if (!fetchHrrrTemperatureProfile(grid, target, candidateProfile)) {
             logError("HRRR temperature gate unavailable; HRRR types will be held back");
         }
+        fillHrrrProfileGaps(grid, candidate.terrainM, candidateProfile);
         assignFirstLevelAboveGround(candidate.terrainM, candidateProfile);
         out = std::move(candidate);
         profile = std::move(candidateProfile);

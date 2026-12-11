@@ -107,5 +107,8 @@ Each is `SC_` plus its deprecated `MRMS_` name.
 | `SC_MRMS_METAR_ELEVATION_MATCH_M` | Max station/terrain height gap for the METAR temperature check (default 300) |
 | `SC_MRMS_METAR_FACTCHECK_MAX_CELLS` | Radius of the METAR fact-check |
 | `SC_MRMS_PRECIP_2X2_SNOW` | `0` disables snow recovery when downsampling the precip grid |
+| `SC_MRMS_HRRR_PROFILE_FILL_CELLS` | Fill MRMS cells without HRRR temperature/terrain from the nearest HRRR cell within this many cells (default 4, `0` disables) |
+| `SC_MRMS_PROFILE_TERRAIN` | `0` disables masking of underground HRRR pressure levels in the precip-type gate |
+| `SC_MRMS_PROFILE_ABOVE_GROUND_MARGIN_M` | Height a pressure level must clear the HRRR terrain by to count as above ground (default 150) |
 
 See the comments in `mrms/src/MrmsProcessor.cpp` for the exact semantics.
