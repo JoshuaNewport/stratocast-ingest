@@ -6,10 +6,13 @@ share one CMake build, a core library and one AWS library: Level II and
 Level III read the public NEXRAD buckets, MRMS reads the public MRMS and HRRR
 buckets (with NCEP/NOMADS as fallback), and each writes its own data root.
 
-**Disclaimer**: this is an independent, community-driven implementation. Its
-output is **not guaranteed** to match official or production NEXRAD/MRMS
-processing. It is **experimental** and must not be used for operational or
-safety-critical meteorological purposes.
+## Status
+
+- **Level III** (`stratocast-l3`) and **MRMS** (`stratocast-mrms`) are stable
+  and have run for months of testing.
+- **Level II** (`stratocast-l2`) is a **work in progress**: its output format,
+  tilt naming and velocity dealiasing may still change. Do not use it in
+  production yet.
 
 ![How stratocast-ingest works](./docs/images/pipeline_diagram.png)
 
@@ -45,13 +48,6 @@ Each binary links `sci_core`, `sci_aws` and the library of its own family.
 All S3 access (client setup, listings, downloads) goes through `sci_aws`;
 only the Level III SQS consumer is family-specific. `sci_mrms` uses the
 Level III RDA writer internally.
-
-## Status
-
-- **Level III** (`stratocast-l3`) and **MRMS** (`stratocast-mrms`) are stable
-  and have run for months of testing.
-- **Level II** (`stratocast-l2`) is a **work in progress**: its output format,
-  tilt naming and velocity dealiasing may still change.
 
 ## Products
 
