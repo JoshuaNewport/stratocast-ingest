@@ -81,35 +81,12 @@ SQS mode uses the standard AWS credential chain (`AWS_ACCESS_KEY_ID`, ...).
 
 ### MRMS (`stratocast-mrms`)
 
-All are tuning and A/B switches; the default behaviour needs none of them.
-Each is `SC_` plus its deprecated `MRMS_` name.
+None are needed in normal operation. Each is `SC_` plus its deprecated
+`MRMS_` name. The precipitation-type thresholds and weights are fixed in
+`mrms/src/MrmsProcessor.cpp`.
 
 | Variable | Meaning |
 | --- | --- |
-| `SC_MRMS_VERBOSE` | Verbose logging |
-| `SC_MRMS_NCEP_ONLY` | Read MRMS and HRRR profiles from NCEP/NOMADS HTTPS only, skipping the `noaa-mrms-pds` / `noaa-hrrr-bdp-pds` S3 buckets |
-| `SC_MRMS_SKIP_HRRR` | Skip all HRRR fetching |
-| `SC_MRMS_SKIP_HRRR_PROFILE` | Skip the HRRR pressure-level temperature profile |
-| `SC_MRMS_SKIP_METAR` | Skip METAR present-weather votes |
-| `SC_MRMS_HRRR_ONLY` | Keep only HRRR classes (same as `--hrrr-only`) |
-| `SC_MRMS_HRRR_AUTHORITATIVE` | `0` restores the weighted-consensus baseline |
-| `SC_MRMS_PRECIP_CONSENSUS` | `0` restores the MRMS/HRRR gated baseline |
-| `SC_MRMS_HRRR_RAIN_FILL` | HRRR rain fills MRMS no-precip cells (default on) |
-| `SC_MRMS_HRRR_SNOW_FILL` | Old snow-only HRRR fill (A/B) |
-| `SC_MRMS_HRRR_RAIN_SNOW_FILL` | Old rain+snow HRRR fill (A/B) |
-| `SC_MRMS_HRRR_SNOW_FILL_ONLY` | `0` restores the snow-correction relabelling path |
-| `SC_MRMS_HRRR_SNOW_CORRECTION` | `0`/`off` disables the HRRR snow correction |
-| `SC_MRMS_HRRR_SNOW_TW_MAX_C` | Wet-bulb ceiling for HRRR snow (°C) |
-| `SC_MRMS_HRRR_SNOW_WARMNOSE_MAX_C` | Warm-nose ceiling for HRRR snow (°C) |
-| `SC_MRMS_HRRR_AUTHORITATIVE_SNOW_BLOCK_MIN` | Minimum block for authoritative HRRR snow |
-| `SC_MRMS_HRRR_AUTH_COVERAGE_CELLS` | Coverage radius (cells) for authoritative HRRR |
-| `SC_MRMS_CONSENSUS_SNOW_SUPPORT_CELLS` | Radius for the snow-support bonus (default 25) |
-| `SC_MRMS_CONSENSUS_SNOW_SUPPORT_MIN_CELLS` | Supporting cells needed for the bonus (default 200) |
-| `SC_MRMS_METAR_ELEVATION_MATCH_M` | Max station/terrain height gap for the METAR temperature check (default 300) |
-| `SC_MRMS_METAR_FACTCHECK_MAX_CELLS` | Radius of the METAR fact-check |
-| `SC_MRMS_PRECIP_2X2_SNOW` | `0` disables snow recovery when downsampling the precip grid |
-| `SC_MRMS_HRRR_PROFILE_FILL_CELLS` | Fill MRMS cells without HRRR temperature/terrain from the nearest HRRR cell within this many cells (default 4, `0` disables) |
-| `SC_MRMS_PROFILE_TERRAIN` | `0` disables masking of underground HRRR pressure levels in the precip-type gate |
-| `SC_MRMS_PROFILE_ABOVE_GROUND_MARGIN_M` | Height a pressure level must clear the HRRR terrain by to count as above ground (default 150) |
-
-See the comments in `mrms/src/MrmsProcessor.cpp` for the exact semantics.
+| `SC_MRMS_NCEP_ONLY` | Read MRMS and HRRR from NCEP/NOMADS HTTPS only, skipping the `noaa-mrms-pds` / `noaa-hrrr-bdp-pds` S3 buckets |
+| `SC_MRMS_SKIP_HRRR` | Skip all HRRR fetching (precipitation type then uses MRMS and METARs only) |
+| `SC_MRMS_SKIP_METAR` | Skip METAR votes and fact-checks |

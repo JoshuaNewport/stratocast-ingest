@@ -46,6 +46,23 @@ All S3 access (client setup, listings, downloads) goes through `sci_aws`;
 only the Level III SQS consumer is family-specific. `sci_mrms` uses the
 Level III RDA writer internally.
 
+## Products
+
+- **Level II** moments are stored as 16-bit values at the precision of the
+  source data. Velocity is dealiased (region-based); on a tornadic test
+  volume it matched the RPG's own dealiased velocity on 99.6-99.9% of gates.
+  Tilts are named by the median angle of each cut (split cuts and SAILS
+  repeats share one tilt).
+- **MRMS reflectivity** is the MRMS *composite* (`MergedReflectivityComposite`,
+  the column maximum over all heights), not a single-tilt scan. It is stored
+  under the product id `reflectivity` for compatibility with clients.
+- **Precipitation type** (MRMS pseudo-station and single-site) is a derived
+  product, not an NWS one: a consensus of MRMS PrecipFlag, HRRR categorical
+  fields and temperature profile, and recent METAR present weather, masked by
+  observed reflectivity. It has been checked in several areas against METAR
+  reports and traffic cameras, but **testing is ongoing**: expect errors near
+  rain/snow lines, in sleet and freezing rain, and in complex terrain.
+
 ## Quick start
 
 ```bash

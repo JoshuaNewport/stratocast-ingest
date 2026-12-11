@@ -7,6 +7,8 @@ find_package(ZLIB REQUIRED)
 add_library(sci_l2 STATIC
     src/RadarParser.cpp
     src/RadarFrame.cpp
+    src/Dealias.cpp
+    src/FrameWriter.cpp
     src/VolumetricGenerator.cpp
     src/DecompressionUtils.cpp
     src/FrameStorageManager.cpp

@@ -128,13 +128,13 @@ void FrameStorageManager::process_write_task(const AsyncWriteTask& task) {
             case AsyncWriteTask::BITMASK:
                 save_frame_bitmask(task.station, task.product, task.timestamp, task.tilt,
                                   task.num_rays, task.num_gates, task.gate_spacing, task.first_gate,
-                                  task.bitmask, task.values, task.dualpol_meta);
+                                  task.bitmask, task.values, task.dualpol_meta, true, task.encoding);
                 break;
             case AsyncWriteTask::VOLUMETRIC_BITMASK:
                 save_volumetric_bitmask(task.station, task.product, task.timestamp,
                                        task.tilts, task.num_rays, task.num_gates,
                                        task.gate_spacing, task.first_gate,
-                                       task.bitmask, task.values, task.dualpol_meta);
+                                       task.bitmask, task.values, task.dualpol_meta, true, task.encoding);
                 break;
         }
     } catch (const std::exception& e) {
@@ -166,7 +166,7 @@ std::string FrameStorageManager::get_frame_path(const std::string& station, cons
     return oss.str();
 }
 
-bool FrameStorageManager::save_frame_bitmask(const std::string& station, const std::string& product, const std::string& timestamp, float tilt, uint16_t num_rays, uint16_t num_gates, float gate_spacing, float first_gate, const std::vector<uint8_t>& bitmask, const std::vector<uint8_t>& values, const RadarFrame::DualPolMetadata& dualpol_meta, bool auto_update_index) {
+bool FrameStorageManager::save_frame_bitmask(const std::string& station, const std::string& product, const std::string& timestamp, float tilt, uint16_t num_rays, uint16_t num_gates, float gate_spacing, float first_gate, const std::vector<uint8_t>& bitmask, const std::vector<uint8_t>& values, const RadarFrame::DualPolMetadata& dualpol_meta, bool auto_update_index, const ValueEncoding& encoding) {
     std::string dir = base_path_ + "/" + station + "/" + product + "/" + timestamp;
     if (!ensure_directory_exists(dir)) return false;
     
@@ -175,6 +175,14 @@ bool FrameStorageManager::save_frame_bitmask(const std::string& station, const s
         {"f", "b"}, {"r", num_rays}, {"g", num_gates}, {"gs", gate_spacing},
         {"fg", first_gate}, {"v", values.size()}
     };
+
+    const size_t value_bytes = encoding.bits == 16 ? 2 : 1;
+    metadata["v"] = values.size() / value_bytes;
+    if (encoding.bits == 16) metadata["b"] = 16;
+    if (encoding.has_range()) {
+        metadata["qmin"] = encoding.qmin;
+        metadata["qmax"] = encoding.qmax;
+    }
 
     if (dualpol_meta.sys_diff_refl != 0.0f || dualpol_meta.sys_diff_phase != 0.0f) {
         metadata["dualpol"] = {
@@ -297,7 +305,7 @@ bool FrameStorageManager::load_volumetric_bitmask(const std::string& station, co
     return true;
 }
 
-bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, const std::string& product, const std::string& timestamp, const std::vector<float>& tilts, uint16_t num_rays, uint16_t num_gates, float gate_spacing, float first_gate, const std::vector<uint8_t>& bitmask, const std::vector<uint8_t>& values, const RadarFrame::DualPolMetadata& dualpol_meta, bool auto_update_index) {
+bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, const std::string& product, const std::string& timestamp, const std::vector<float>& tilts, uint16_t num_rays, uint16_t num_gates, float gate_spacing, float first_gate, const std::vector<uint8_t>& bitmask, const std::vector<uint8_t>& values, const RadarFrame::DualPolMetadata& dualpol_meta, bool auto_update_index, const ValueEncoding& encoding) {
     std::string dir = base_path_ + "/" + station + "/" + product + "/" + timestamp;
     if (!ensure_directory_exists(dir)) return false;
     
@@ -306,6 +314,14 @@ bool FrameStorageManager::save_volumetric_bitmask(const std::string& station, co
         {"f", "b"}, {"tilts", tilts}, {"r", num_rays}, {"g", num_gates},
         {"gs", gate_spacing}, {"fg", first_gate}, {"v", values.size()}
     };
+
+    const size_t value_bytes = encoding.bits == 16 ? 2 : 1;
+    metadata["v"] = values.size() / value_bytes;
+    if (encoding.bits == 16) metadata["b"] = 16;
+    if (encoding.has_range()) {
+        metadata["qmin"] = encoding.qmin;
+        metadata["qmax"] = encoding.qmax;
+    }
 
     if (dualpol_meta.sys_diff_refl != 0.0f || dualpol_meta.sys_diff_phase != 0.0f) {
         metadata["dualpol"] = {

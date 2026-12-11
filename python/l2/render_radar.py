@@ -22,51 +22,46 @@ def get_quant_params(product_type):
     elif product_type == "spectrum_width":
         return {"min": 0.0, "max": 64.0}
     elif product_type == "differential_reflectivity":
-        return {"min": -8.0, "max": 8.0}
+        return {"min": -16.0, "max": 20.0}
     elif product_type == "differential_phase":
         return {"min": 0.0, "max": 360.0}
-    elif product_type == "cross_correlation_ratio":
+    elif product_type in ("correlation_coefficient", "cross_correlation_ratio"):
         return {"min": 0.0, "max": 1.1}
     return {"min": -32.0, "max": 95.0}
 
-def decode_bitmask_format(binary_data, ray_count, gate_count, product_type):
+def decode_bitmask_format(binary_data, ray_count, gate_count, product_type, metadata=None):
     """
     Decode the binary bitmask format:
     [Bitmask] + [Packed Values]
+
+    Values are uint8, or little-endian uint16 when metadata["b"] == 16. The
+    value range comes from metadata qmin/qmax when present, else from the
+    product defaults. Level 0 means no data.
     """
+    metadata = metadata or {}
     params = get_quant_params(product_type)
-    min_val = params["min"]
-    max_val = params["max"]
-    
-    # Calculate bitmask size in bytes
+    min_val = float(metadata.get("qmin", params["min"]))
+    max_val = float(metadata.get("qmax", params["max"]))
+    bits = int(metadata.get("b", 8))
+    levels = 65535.0 if bits == 16 else 255.0
+
     total_bits = ray_count * gate_count
     bitmask_bytes_count = (total_bits + 7) // 8
-    
     if len(binary_data) < bitmask_bytes_count:
         raise ValueError(f"Data too short: expected at least {bitmask_bytes_count} bytes for bitmask, got {len(binary_data)}")
-    
-    # Split bitmask and packed values
+
     bitmask = np.frombuffer(binary_data[:bitmask_bytes_count], dtype=np.uint8)
-    packed_values = np.frombuffer(binary_data[bitmask_bytes_count:], dtype=np.uint8)
-    
-    # Reconstruct the grid
-    grid = np.zeros((ray_count, gate_count), dtype=np.float32)
-    
-    value_idx = 0
-    for r in range(ray_count):
-        for g in range(gate_count):
-            bit_idx = r * gate_count + g
-            byte_idx = bit_idx // 8
-            bit_pos = 7 - (bit_idx % 8)
-            
-            if (bitmask[byte_idx] >> bit_pos) & 1:
-                if value_idx < len(packed_values):
-                    val_quant = float(packed_values[value_idx])
-                    # Dequantize
-                    grid[r, g] = min_val + (val_quant / 255.0) * (max_val - min_val)
-                    value_idx += 1
-                    
-    return grid
+    dtype = np.dtype("<u2") if bits == 16 else np.uint8
+    packed = binary_data[bitmask_bytes_count:]
+    packed = packed[: len(packed) - len(packed) % dtype.itemsize]
+    values = np.frombuffer(packed, dtype=dtype).astype(np.float32)
+
+    present = np.unpackbits(bitmask)[:total_bits].astype(bool)
+    n = min(int(present.sum()), len(values))
+    flat = np.full(total_bits, np.nan, dtype=np.float32)
+    idx = np.flatnonzero(present)[:n]
+    flat[idx] = min_val + (values[:n] / levels) * (max_val - min_val)
+    return flat.reshape(ray_count, gate_count)
 
 def main():
     parser = argparse.ArgumentParser(description='Render NEXRAD bitmask radar data')
@@ -144,7 +139,7 @@ def main():
         sys.exit(1)
         
     print(f"Decoding {meta.get('p')} at {meta.get('e')}° ({ray_count}x{gate_count} grid)...")
-    grid = decode_bitmask_format(data_body, ray_count, gate_count, meta.get('p', 'reflectivity'))
+    grid = decode_bitmask_format(data_body, ray_count, gate_count, meta.get('p', 'reflectivity'), meta)
     
     if not HAS_MATPLOTLIB:
         print("\nSuccess! Data decoded, but matplotlib is not installed.")

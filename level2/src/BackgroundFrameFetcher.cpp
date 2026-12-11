@@ -8,6 +8,7 @@
 #include "sci/l2/DecompressionUtils.h"
 #include "sci/l2/RadarFrame.h"
 #include "sci/l2/RadarParser.h"
+#include "sci/l2/FrameWriter.h"
 #include "sci/core/Env.h"
 #include "sci/core/ThreadPool.h"
 #include <iostream>
@@ -464,169 +465,20 @@ void BackgroundFrameFetcher::process_discovery_batch(const DiscoveryBatch& batch
                 try {
                     if (!frame || frame->available_tilts.empty()) continue;
 
-                    std::vector<float> sorted_tilts = frame->available_tilts;
-                    std::sort(sorted_tilts.begin(), sorted_tilts.end());
-
-                    const uint16_t vol_num_rays = 720;
-                    const float vol_res_factor = 2.0f;
-                    const uint16_t vol_num_gates = frame->ngates;
-                    const uint16_t vol_num_tilts = static_cast<uint16_t>(sorted_tilts.size());
-                    
-                    if (vol_num_gates == 0 || frame->gate_spacing_meters <= 0) continue;
-                    
-                    // Safety: limit allocation size
-                    size_t total_elements = static_cast<size_t>(vol_num_tilts) * vol_num_rays * vol_num_gates;
-                    if (total_elements > 200000000) { // 200M elements (~200MB)
-                        continue;
+                    const FrameWriteResult written = write_rda_frames(
+                        *storage_, *frame, item.station, product, item.timestamp,
+                        config.save_individual_tilts, config.save_volumetric, is_stopped);
+                    const size_t saved = written.tilts + (config.save_individual_tilts ? 0 : (written.volume ? 1 : 0));
+                    if (saved > 0) {
+                        frames_fetched_.fetch_add(saved);
+                        std::lock_guard<std::mutex> lock(stats_mutex_);
+                        auto& st = station_stats_[item.station];
+                        st.frames_fetched += saved;
+                        st.last_fetch_timestamp = std::chrono::system_clock::now().time_since_epoch().count();
+                        st.last_frame_timestamp = item.timestamp;
                     }
-
-                    // Pool processing buffers
-                    ScopedBuffer vol_grid_buf(buffer_pool);
-                    if (!vol_grid_buf.valid()) continue;
-                    vol_grid_buf->assign(total_elements, 0);
-                    std::vector<uint8_t>& vol_grid = *vol_grid_buf;
-                    
-                    auto params = get_quant_params(product);
-
-                    for (size_t tilt_idx = 0; tilt_idx < sorted_tilts.size(); ++tilt_idx) {
-                        if (is_stopped()) break;
-                        float tilt = sorted_tilts[tilt_idx];
-                        if (is_stopped()) break;
-
-                        // Check if this tilt has any sweeps before proceeding
-                        bool has_sweeps = false;
-                        for (const auto& sweep : frame->sweeps) {
-                            if (is_stopped()) break;
-                            if (std::abs(sweep.elevation_deg - tilt) < 0.01f) {
-                                has_sweeps = true;
-                                break;
-                            }
-                        }
-                        if (is_stopped()) break;
-                        if (!has_sweeps) continue;
-
-                        uint16_t num_rays = 360;
-                        float resolution_factor = 1.0f;
-                        if (frame->elevation_ray_counts) {
-                            auto ray_count_it = frame->elevation_ray_counts->find(RadarFrame::get_tilt_key(tilt));
-                            if (ray_count_it != frame->elevation_ray_counts->end() && ray_count_it->second > 400) {
-                                num_rays = 720;
-                                resolution_factor = 2.0f;
-                            }
-                        }
-                        
-                        ScopedBuffer grid_2d_buf(buffer_pool);
-                        if (!grid_2d_buf.valid()) continue;
-                        grid_2d_buf->assign(static_cast<size_t>(num_rays) * vol_num_gates, 0);
-                        std::vector<uint8_t>& grid_2d = *grid_2d_buf;
-                        
-                        for (const auto& sweep : frame->sweeps) {
-                            if (is_stopped()) break;
-                            if (std::abs(sweep.elevation_deg - tilt) < 0.01f) {
-                                for (size_t j = 0; j + 2 < sweep.bins.size(); j += 3) {
-                                    if (is_stopped()) break;
-                                    float azimuth = sweep.bins[j];
-                                    float range = sweep.bins[j+1];
-                                    float value = sweep.bins[j+2];
-
-                                    uint8_t val = quantize_value(value, params.value_min, params.value_max);
-                                    if (val == 0) continue;
-
-                                    int gate_idx = static_cast<int>(std::floor((range - frame->first_gate_meters) / frame->gate_spacing_meters));
-                                    if (gate_idx < 0 || gate_idx >= static_cast<int>(vol_num_gates)) continue;
-
-                                    int ray_idx_2d = static_cast<int>(std::floor(azimuth * resolution_factor + 0.01f)) % num_rays;
-                                    if (ray_idx_2d < 0) ray_idx_2d += num_rays;
-                                    size_t idx_2d = static_cast<size_t>(ray_idx_2d) * vol_num_gates + gate_idx;
-                                    if (idx_2d < grid_2d.size()) {
-                                        grid_2d[idx_2d] = std::max(grid_2d[idx_2d], val);
-                                    }
-
-                                    int ray_idx_3d = static_cast<int>(std::floor(azimuth * vol_res_factor + 0.01f)) % vol_num_rays;
-                                    if (ray_idx_3d < 0) ray_idx_3d += vol_num_rays;
-                                    size_t idx_3d = (static_cast<size_t>(tilt_idx) * vol_num_rays * vol_num_gates) + 
-                                                    (static_cast<size_t>(ray_idx_3d) * vol_num_gates) + gate_idx;
-                                    if (idx_3d < vol_grid.size()) {
-                                        vol_grid[idx_3d] = std::max(vol_grid[idx_3d], val);
-                                        if (resolution_factor < 1.5f) {
-                                            int adjacent_ray = (ray_idx_3d + 1) % vol_num_rays;
-                                            size_t adj_idx = (static_cast<size_t>(tilt_idx) * vol_num_rays * vol_num_gates) + 
-                                                             (static_cast<size_t>(adjacent_ray) * vol_num_gates) + gate_idx;
-                                            if (adj_idx < vol_grid.size()) vol_grid[adj_idx] = std::max(vol_grid[adj_idx], val);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (is_stopped()) break;
-
-                        ScopedBuffer bitmask_2d_buf(buffer_pool);
-                        ScopedBuffer values_2d_buf(buffer_pool);
-                        if (!bitmask_2d_buf.valid() || !values_2d_buf.valid()) continue;
-                        
-                        bitmask_2d_buf->assign((grid_2d.size() + 7) / 8, 0);
-                        values_2d_buf->clear();
-                        
-                        std::vector<uint8_t>& bitmask_2d = *bitmask_2d_buf;
-                        std::vector<uint8_t>& values_2d = *values_2d_buf;
-
-                        for (size_t b = 0; b < grid_2d.size(); ++b) {
-                            if (grid_2d[b] > 0) {
-                                bitmask_2d[b / 8] |= (1 << (7 - (b % 8)));
-                                values_2d.push_back(grid_2d[b]);
-                            }
-                        }
-
-                        if (is_stopped()) break;
-
-                        if (config.save_individual_tilts) {
-                            if (storage_->save_frame_bitmask(item.station, product, item.timestamp, tilt, num_rays, vol_num_gates, frame->gate_spacing_meters, frame->first_gate_meters, bitmask_2d, values_2d, frame->dualpol_meta, false)) {
-                                frames_fetched_.fetch_add(1);
-                                {
-                                    std::lock_guard<std::mutex> lock(stats_mutex_);
-                                    station_stats_[item.station].frames_fetched++;
-                                    station_stats_[item.station].last_fetch_timestamp = std::chrono::system_clock::now().time_since_epoch().count();
-                                    station_stats_[item.station].last_frame_timestamp = item.timestamp;
-                                }
-                            }
-                        }
-                    }
-
                     if (is_stopped()) continue;
 
-                    if (config.save_volumetric) {
-                        ScopedBuffer vol_bitmask_buf(buffer_pool);
-                        ScopedBuffer vol_values_buf(buffer_pool);
-                        if (vol_bitmask_buf.valid() && vol_values_buf.valid()) {
-                            vol_bitmask_buf->assign((vol_grid.size() + 7) / 8, 0);
-                            vol_values_buf->clear();
-                            
-                            std::vector<uint8_t>& vol_bitmask = *vol_bitmask_buf;
-                            std::vector<uint8_t>& vol_values = *vol_values_buf;
-                            
-                            for (size_t b = 0; b < vol_grid.size(); ++b) {
-                                if ((b & 0xFFFF) == 0 && is_stopped()) break;
-                                if (vol_grid[b] > 0) {
-                                    vol_bitmask[b / 8] |= (1 << (7 - (b % 8)));
-                                    vol_values.push_back(vol_grid[b]);
-                                }
-                            }
-
-                            if (!vol_values.empty() && !is_stopped()) {
-                                if (storage_->save_volumetric_bitmask(item.station, product, item.timestamp, sorted_tilts, vol_num_rays, vol_num_gates, frame->gate_spacing_meters, frame->first_gate_meters, vol_bitmask, vol_values, frame->dualpol_meta, false)) {
-                                    if (!config.save_individual_tilts) {
-                                        frames_fetched_.fetch_add(1);
-                                        std::lock_guard<std::mutex> lock(stats_mutex_);
-                                        station_stats_[item.station].frames_fetched++;
-                                        station_stats_[item.station].last_fetch_timestamp = std::chrono::system_clock::now().time_since_epoch().count();
-                                        station_stats_[item.station].last_frame_timestamp = item.timestamp;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    
                     // CRITICAL: Reclaim memory from RadarFrame as soon as it's processed and saved
                     frame->clear_data();
                     

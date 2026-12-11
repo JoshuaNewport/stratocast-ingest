@@ -1,116 +1,95 @@
-#include <iostream>
+// l2-convert - convert one Level II volume to .RDA frames with the same
+// writer stratocast-l2 uses (one sweep per tilt, dealiased velocity, 16-bit).
 #include <fstream>
-#include <vector>
+#include <iostream>
+#include <sstream>
 #include <string>
-#include <algorithm>
-#include <cmath>
-#include "sci/l2/RadarParser.h"
-#include "sci/l2/RadarFrame.h"
+#include <vector>
+
 #include "sci/l2/FrameStorageManager.h"
+#include "sci/l2/FrameWriter.h"
+#include "sci/l2/RadarParser.h"
 
 using namespace sci::l2;
 
+namespace {
+
+void usage(const char* argv0) {
+    std::cerr << "Usage: " << argv0 << " <level2_file> [options]\n"
+              << "  --out DIR          output directory (default: ./data)\n"
+              << "  --station ID       station id written to the frames (default: TEST)\n"
+              << "  --timestamp T      YYYYMMDD_HHMMSS (default: 20260215_000000)\n"
+              << "  --products a,b,..  moments (default: all six)\n";
+}
+
+std::vector<std::string> split(const std::string& s) {
+    std::vector<std::string> out;
+    std::stringstream ss(s);
+    for (std::string item; std::getline(ss, item, ',');) {
+        if (!item.empty()) out.push_back(item);
+    }
+    return out;
+}
+
+} // namespace
+
 int main(int argc, char** argv) {
-    if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <level2_file>" << std::endl;
-        return 1;
+    if (argc < 2 || std::string(argv[1]) == "--help") {
+        usage(argv[0]);
+        return argc < 2 ? 1 : 0;
     }
 
-    std::string filename = argv[1];
+    const std::string filename = argv[1];
+    std::string out_dir = "./data";
+    std::string station = "TEST";
+    std::string timestamp = "20260215_000000";
+    std::vector<std::string> products = {"reflectivity", "velocity", "spectrum_width",
+                                         "differential_reflectivity", "correlation_coefficient",
+                                         "differential_phase"};
+    for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (i + 1 >= argc) {
+            usage(argv[0]);
+            return 1;
+        }
+        if (arg == "--out") out_dir = argv[++i];
+        else if (arg == "--station") station = argv[++i];
+        else if (arg == "--timestamp") timestamp = argv[++i];
+        else if (arg == "--products") products = split(argv[++i]);
+        else {
+            usage(argv[0]);
+            return 1;
+        }
+    }
+
     std::ifstream file(filename, std::ios::binary);
     if (!file) {
         std::cerr << "Could not open " << filename << std::endl;
         return 1;
     }
+    std::vector<uint8_t> buffer((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
-    file.seekg(0, std::ios::end);
-    size_t size = file.tellg();
-    file.seekg(0, std::ios::beg);
-    std::vector<uint8_t> buffer(size);
-    file.read((char*)buffer.data(), size);
-
-    auto frame = parse_nexrad_level2(buffer, "TEST", "20260215_000000", "reflectivity");
-    if (!frame) {
-        std::cerr << "Failed to parse frame" << std::endl;
+    auto frames = parse_nexrad_level2_multi(buffer, station, timestamp, products, nullptr, true);
+    if (frames.empty()) {
+        std::cerr << "Failed to parse " << filename << std::endl;
         return 1;
     }
 
-    std::vector<float> sorted_tilts = frame->available_tilts;
-    std::sort(sorted_tilts.begin(), sorted_tilts.end());
-
-    const uint16_t num_rays = 720;
-    const uint16_t num_gates = frame->ngates;
-    const uint16_t num_tilts = static_cast<uint16_t>(sorted_tilts.size());
-
-    std::vector<uint8_t> vol_grid(num_tilts * num_rays * num_gates, 0);
-
-    for (size_t t_idx = 0; t_idx < sorted_tilts.size(); ++t_idx) {
-        float tilt = sorted_tilts[t_idx];
-        for (const auto& sweep : frame->sweeps) {
-            if (std::abs(sweep.elevation_deg - tilt) < 0.05f) {
-                for (size_t i = 0; i < sweep.bins.size(); i += 3) {
-                    float az = sweep.bins[i];
-                    float rng = sweep.bins[i+1];
-                    float val = sweep.bins[i+2];
-
-                    if (val <= -32.0f) continue;
-
-                    uint8_t quantized = static_cast<uint8_t>(std::clamp((val + 32.0f) / (95.0f + 32.0f) * 255.0f, 0.0f, 255.0f));
-                    if (quantized == 0) continue;
-
-                    int r_idx = static_cast<int>(std::floor(az * 2.0f)) % num_rays;
-                    int g_idx = static_cast<int>(std::floor((rng - frame->first_gate_meters) / frame->gate_spacing_meters));
-
-                    if (g_idx >= 0 && g_idx < num_gates) {
-                        size_t idx = (t_idx * num_rays * num_gates) + (r_idx * num_gates) + g_idx;
-                        vol_grid[idx] = std::max(vol_grid[idx], quantized);
-                    }
-                }
-            }
+    FrameStorageManager storage(out_dir);
+    int failures = 0;
+    for (const auto& product : products) {
+        auto it = frames.find(product);
+        if (it == frames.end() || !it->second) {
+            std::cerr << product << ": not in volume" << std::endl;
+            continue;
         }
+        const FrameWriteResult result =
+            write_rda_frames(storage, *it->second, station, product, timestamp, true, true);
+        std::cout << product << ": " << result.tilts << " tilts"
+                  << (result.volume ? " + volume" : "") << std::endl;
+        if (result.tilts == 0) ++failures;
     }
-
-    std::vector<uint8_t> bitmask((vol_grid.size() + 7) / 8, 0);
-    std::vector<uint8_t> values;
-    for (size_t i = 0; i < vol_grid.size(); ++i) {
-        if (vol_grid[i] > 0) {
-            bitmask[i / 8] |= (1 << (7 - (i % 8)));
-            values.push_back(vol_grid[i]);
-        }
-    }
-
-    FrameStorageManager storage("./data");
-    
-    // 1. Save individual tilts
-    for (float tilt : sorted_tilts) {
-        std::vector<uint8_t> grid_2d(720 * num_gates, 0); // Always use 720 for consistency in this test
-        for (const auto& sweep : frame->sweeps) {
-            if (std::abs(sweep.elevation_deg - tilt) < 0.05f) {
-                for (size_t i = 0; i < sweep.bins.size(); i += 3) {
-                    float az = sweep.bins[i], rng = sweep.bins[i+1], val = sweep.bins[i+2];
-                    if (val <= -32.0f) continue;
-                    uint8_t quantized = static_cast<uint8_t>(std::clamp((val + 32.0f) / (95.0f + 32.0f) * 255.0f, 0.0f, 255.0f));
-                    if (quantized == 0) continue;
-                    int r_idx = static_cast<int>(std::floor(az * 2.0f)) % 720;
-                    int g_idx = static_cast<int>(std::floor((rng - frame->first_gate_meters) / frame->gate_spacing_meters));
-                    if (g_idx >= 0 && g_idx < num_gates) grid_2d[r_idx * num_gates + g_idx] = std::max(grid_2d[r_idx * num_gates + g_idx], quantized);
-                }
-            }
-        }
-        std::vector<uint8_t> bitmask_2d((grid_2d.size() + 7) / 8, 0);
-        std::vector<uint8_t> values_2d;
-        for (size_t i = 0; i < grid_2d.size(); ++i) {
-            if (grid_2d[i] > 0) {
-                bitmask_2d[i / 8] |= (1 << (7 - (i % 8)));
-                values_2d.push_back(grid_2d[i]);
-            }
-        }
-        storage.save_frame_bitmask("TEST", "reflectivity", "20260215_000000", tilt, 720, num_gates, frame->gate_spacing_meters, frame->first_gate_meters, bitmask_2d, values_2d);
-    }
-
-    // 2. Save volumetric 3D
-    storage.save_volumetric_bitmask("TEST", "reflectivity", "20260215_000000", sorted_tilts, num_rays, num_gates, frame->gate_spacing_meters, frame->first_gate_meters, bitmask, values);
-
-    std::cout << "Saved individual tilts and volumetric data (" << values.size() << " 3D points) to ./data" << std::endl;
-    return 0;
+    for (const auto& product : products) storage.update_index(station, product);
+    std::cout << "Wrote " << out_dir << "/" << station << "/<product>/" << timestamp << "/" << std::endl;
+    return failures == 0 ? 0 : 1;
 }

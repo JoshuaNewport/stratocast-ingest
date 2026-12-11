@@ -5,7 +5,7 @@
 | `stratocast-l2` | Level II daemon: polls `unidata-nexrad-level2`, writes tilt and volumetric `.RDA` |
 | `stratocast-l3` | Level III daemon: polls `unidata-nexrad-level3` (S3 listing or SQS), writes `.RDA` |
 | `stratocast-mrms` | MRMS daemon: reads MRMS GRIB2 from `noaa-mrms-pds` (+ HRRR/METAR for precip type), writes the `MRMS` pseudo-station |
-| `l2-convert` | Convert one Level II volume to `.RDA` under `./data` |
+| `l2-convert` | Convert one Level II volume to `.RDA` (same writer as `stratocast-l2`) |
 | `l3-convert` | Convert Level III files to `.RDA` under an output directory |
 
 After a build all five are in `build/<preset>/bin/`, for example
@@ -92,7 +92,7 @@ look in the MRMS directory.
 --max-frames N        Frames kept per product (default 180)
 --grid-step-deg DEG   Cartesian grid spacing (default 0.02)
 --polar               Polar output instead of Cartesian
---no-hrrr / --hrrr-only
+--no-hrrr             No HRRR (precipitation type from MRMS and METARs only)
 ```
 
 Run `stratocast-mrms --help` for the polar geometry options.
@@ -100,7 +100,7 @@ Run `stratocast-mrms --help` for the polar geometry options.
 ## Tools
 
 ```bash
-l2-convert <level2_file>                       # writes ./data/TEST/reflectivity/...
+l2-convert <level2_file> [--out DIR] [--station ID] [--timestamp T] [--products a,b]
 l3-convert <input_dir_or_file> <output_dir> [--bits 8|16]
 ```
 

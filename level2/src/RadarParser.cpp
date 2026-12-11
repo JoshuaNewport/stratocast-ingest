@@ -20,7 +20,9 @@ namespace sci::l2 {
 namespace {
 
 constexpr bool VERBOSE_LOGGING = false;
-constexpr bool QUANTIZE_VALUES_DEFAULT = true;
+// Moments are kept at their native resolution. Rounding to 0.1 here used to
+// collapse correlation coefficient (0.97 -> 1.0) and coarsen ZDR.
+constexpr bool QUANTIZE_VALUES_DEFAULT = false;
 
 using nexrad::read_be;
 using nexrad::read_be_float;
@@ -140,6 +142,10 @@ public:
         int radial_count = 0;
         float min_elevation = 999.0f;
         auto elevation_ray_counts = std::make_shared<std::unordered_map<int, int>>();
+        // Elevation of every radial, per sweep. The first radial of a sweep is
+        // often still settling from the previous cut, so the sweep's angle is
+        // the median of all its radials.
+        std::vector<std::vector<float>> sweep_elevations;
         
         int current_sweep_idx = -1;
         uint8_t current_elev_num = 0xFF;
@@ -152,15 +158,32 @@ public:
             is_archive2 = true;
         }
 
+        auto plausible_header = [&](size_t at) {
+            if (at + sizeof(nexrad::MessageHeader) > parse_size) return false;
+            const nexrad::MessageHeader* h = reinterpret_cast<const nexrad::MessageHeader*>(parse_data + at);
+            uint16_t size_hw = read_be<uint16_t>(reinterpret_cast<const uint8_t*>(&h->size));
+            uint16_t julian = read_be<uint16_t>(reinterpret_cast<const uint8_t*>(&h->julian_date));
+            return h->type > 0 && h->type <= 32 && size_hw >= 8 && size_hw < 32768 && julian > 10000;
+        };
+
         while (offset + sizeof(nexrad::MessageHeader) <= parse_size && message_count < 200000) {
-            if (is_archive2) {
+            size_t msg_header_offset = offset;
+            bool found_header = false;
+            // Archive II messages follow each other exactly: a 12-byte CTM
+            // prefix, then the header. Try that position before any scanning:
+            // skipping zero bytes first would also eat a header whose size
+            // field starts with 0x00 and lose sync for dozens of radials.
+            if (is_archive2 && plausible_header(offset + 12)) {
+                msg_header_offset = offset + 12;
+                found_header = true;
+            }
+            if (!found_header && is_archive2) {
                 while (offset < parse_size && parse_data[offset] == 0) offset++;
+                msg_header_offset = offset;
             }
             if (offset + sizeof(nexrad::MessageHeader) > parse_size) break;
 
-            size_t msg_header_offset = offset;
-            bool found_header = false;
-            for (size_t skip : { 0UL, 12UL }) {
+            if (!found_header) for (size_t skip : { 0UL, 12UL }) {
                 if (offset + skip + sizeof(nexrad::MessageHeader) > parse_size) continue;
                 const nexrad::MessageHeader* test_hdr = reinterpret_cast<const nexrad::MessageHeader*>(parse_data + offset + skip);
                 uint8_t type = test_hdr->type;
@@ -257,6 +280,8 @@ public:
             }
 
             if (current_sweep_idx >= 0) {
+                if (sweep_elevations.size() <= static_cast<size_t>(current_sweep_idx)) sweep_elevations.resize(current_sweep_idx + 1);
+                sweep_elevations[current_sweep_idx].push_back(elevation);
                 int active_key = RadarFrame::get_tilt_key(current_sweep_elevation);
                 (*elevation_ray_counts)[active_key]++;
                 
@@ -360,6 +385,8 @@ public:
 
                 if (current_sweep_idx >= 0) {
                     if (elevation < min_elevation) min_elevation = elevation;
+                    if (sweep_elevations.size() <= static_cast<size_t>(current_sweep_idx)) sweep_elevations.resize(current_sweep_idx + 1);
+                    sweep_elevations[current_sweep_idx].push_back(elevation);
                     int active_key = RadarFrame::get_tilt_key(current_sweep_elevation);
                     (*elevation_ray_counts)[active_key]++;
                     
@@ -477,11 +504,29 @@ public:
             message_count++;
         }
         
+        for (auto& elevs : sweep_elevations) {
+            if (elevs.empty()) continue;
+            std::nth_element(elevs.begin(), elevs.begin() + elevs.size() / 2, elevs.end());
+        }
         for (auto& pair : frames) {
             auto& frame = *pair.second;
-            for (const auto& sweep : frame.sweeps) frame.available_tilts.push_back(sweep.elevation_deg);
-            std::sort(frame.available_tilts.begin(), frame.available_tilts.end());
-            frame.available_tilts.erase(std::unique(frame.available_tilts.begin(), frame.available_tilts.end()), frame.available_tilts.end());
+            for (auto& sweep : frame.sweeps) {
+                const size_t idx = static_cast<size_t>(sweep.index);
+                if (idx < sweep_elevations.size() && !sweep_elevations[idx].empty()) {
+                    sweep.elevation_deg = sweep_elevations[idx][sweep_elevations[idx].size() / 2];
+                }
+            }
+            // One tilt per distinct cut: split cuts and SAILS repeats share an
+            // angle (within kTiltMatchDeg) and become one tilt.
+            std::vector<float> angles;
+            for (const auto& sweep : frame.sweeps) angles.push_back(sweep.elevation_deg);
+            std::sort(angles.begin(), angles.end());
+            frame.available_tilts.clear();
+            for (float a : angles) {
+                if (frame.available_tilts.empty() || a - frame.available_tilts.back() > kTiltMatchDeg) {
+                    frame.available_tilts.push_back(a);
+                }
+            }
             
             if (frame.max_range_meters <= 0) frame.max_range_meters = 230000.0f;
             if (frame.unambiguous_range_meters <= 0) frame.unambiguous_range_meters = 230000.0f;

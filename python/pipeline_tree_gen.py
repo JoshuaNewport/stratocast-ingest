@@ -143,8 +143,8 @@ def generate_pipeline_diagram(output_path="docs/images/pipeline_diagram.png"):
     draw_node(dx[0], y_dmn, dw, h_dmn, "STRATOCAST-L2",
               "scan each station's day prefix\n"
               "bzip2 records → RadarParser (Msg 31)\n"
-              "REF · VEL · SW · ZDR · CC · PHI\n"
-              "VolumetricGenerator → 3-D volume\n"
+              "REF · VEL · SW · ZDR · CC · PHI, 16-bit\n"
+              "VEL dealiased · tilts + 3-D volume\n"
               "admin API :13480")
     draw_node(dx[1], y_dmn, dw, h_dmn, "STRATOCAST-L3",
               "adaptive per-product polling / SQS\n"
@@ -153,7 +153,7 @@ def generate_pipeline_diagram(output_path="docs/images/pipeline_diagram.png"):
               "precip type sampled per radar\n"
               "admin API :13481")
     draw_node(dx[2], y_dmn, dw, h_dmn, "STRATOCAST-MRMS",
-              "GRIB2 decode (ecCodes)\n"
+              "composite reflectivity, GRIB2\n"
               "CONUS grid, 0.02° every 120 s\n"
               "precip-type consensus:\n"
               "MRMS + HRRR + METAR votes\n"

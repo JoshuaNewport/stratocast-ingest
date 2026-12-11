@@ -11,7 +11,9 @@ QuantizationParams get_quant_params(const std::string& product_type) {
     } else if (product_type == "spectrum_width") {
         return {0.0f, 64.0f, 0.0f, 230000.0f};
     } else if (product_type == "differential_reflectivity") {
-        return {-8.0f, 8.0f, 0.0f, 230000.0f};
+        // Wider than the meteorological range so 16-bit frames never clip
+        // (Level II ZDR spans about -13..+20 dB in non-weather echoes).
+        return {-16.0f, 20.0f, 0.0f, 230000.0f};
     } else if (product_type == "differential_phase") {
         return {0.0f, 360.0f, 0.0f, 230000.0f};
     } else if (product_type == "cross_correlation_ratio" || product_type == "correlation_coefficient") {
@@ -19,6 +21,12 @@ QuantizationParams get_quant_params(const std::string& product_type) {
     }
     // Default: reflectivity
     return {-32.0f, 94.5f, 0.0f, 230000.0f};
+}
+
+uint16_t quantize_value16(float value, float min_val, float max_val) {
+    const float normalized = (value - min_val) / (max_val - min_val);
+    const float level = std::round(std::clamp(normalized, 0.0f, 1.0f) * 65535.0f);
+    return static_cast<uint16_t>(std::max(1.0f, level));
 }
 
 uint8_t quantize_value(float value, float min_val, float max_val) {

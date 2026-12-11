@@ -13,6 +13,9 @@ using json = nlohmann::json;
 
 // Configuration constants
 constexpr int DOWNSAMPLE_GATES = 1;
+// Sweeps whose median elevations differ by at most this much are one tilt
+// (split-cut surveillance/Doppler pairs, SAILS repeats).
+constexpr float kTiltMatchDeg = 0.05f;
 constexpr float MIN_DBZ = -32.0f;
 
 // Quantization utilities for compact binary format
@@ -25,6 +28,9 @@ struct QuantizationParams {
 
 QuantizationParams get_quant_params(const std::string& product_type);
 uint8_t quantize_value(float value, float min_val, float max_val);
+// 16-bit level for value in [min_val, max_val]: 1..65535 (0 is "no data").
+// Decoded as min_val + level / 65535 * (max_val - min_val).
+uint16_t quantize_value16(float value, float min_val, float max_val);
 uint16_t quantize_azimuth(float azimuth_deg);
 
 struct RadarFrame {

@@ -36,6 +36,18 @@ namespace fs = std::filesystem;
 
 constexpr size_t MAX_INDEX_CACHE_SIZE = 64;
 
+/**
+ * How the packed values of a frame are encoded. 16-bit values are stored
+ * little-endian; with a range, the frame metadata carries "b", "qmin" and
+ * "qmax" and a level decodes as qmin + level / (2^b - 1) * (qmax - qmin).
+ */
+struct ValueEncoding {
+    int bits = 8;
+    float qmin = 0.0f;
+    float qmax = 0.0f;
+    bool has_range() const { return qmax > qmin; }
+};
+
 struct AsyncWriteTask {
     enum Type {
         BITMASK,
@@ -55,6 +67,7 @@ struct AsyncWriteTask {
     float gate_spacing;
     float first_gate;
     RadarFrame::DualPolMetadata dualpol_meta;
+    ValueEncoding encoding;
 };
 
 /**
@@ -116,7 +129,8 @@ public:
         const std::vector<uint8_t>& bitmask,
         const std::vector<uint8_t>& values,
         const RadarFrame::DualPolMetadata& dualpol_meta = {},
-        bool auto_update_index = true
+        bool auto_update_index = true,
+        const ValueEncoding& encoding = {}
     );
     
     /**
@@ -148,7 +162,8 @@ public:
         const std::vector<uint8_t>& bitmask,
         const std::vector<uint8_t>& values,
         const RadarFrame::DualPolMetadata& dualpol_meta = {},
-        bool auto_update_index = true
+        bool auto_update_index = true,
+        const ValueEncoding& encoding = {}
     );
 
     /**

@@ -48,9 +48,10 @@ using namespace sci::l3;
 
 namespace {
 
-// Every MRMS tuning variable is read as SC_MRMS_<NAME>; the pre-merge name
+// The few MRMS switches (SC_MRMS_NCEP_ONLY, SC_MRMS_SKIP_HRRR,
+// SC_MRMS_SKIP_METAR) are read as SC_MRMS_<NAME>; the pre-merge name
 // MRMS_<NAME> still works as a deprecated fallback. Callers pass the legacy
-// name so the many A/B switches below keep their documented spelling.
+// name. Every tuning value is a fixed constant in this file.
 const char* mrmsEnv(const char* legacyName) {
     const std::string name = std::string("SC_") + legacyName;
     return sci::core::getenv_compat(name.c_str(), legacyName);
@@ -91,10 +92,7 @@ constexpr int16_t kPrecipProductCode = 177;        // category: hydrometeor_clas
 // warm valley stations do not veto mountain snow. HRRR snow also receives one
 // extra vote where nearby real MRMS/HRRR snow supports it. Remaining ties resolve
 // MRMS > HRRR > METAR, and no class is written where no real source votes.
-// MRMS_HRRR_AUTHORITATIVE=0 restores the weighted consensus baseline;
-// MRMS_PRECIP_CONSENSUS=0 restores the reverted MRMS/HRRR gated baseline.
-// --hrrr-only or MRMS_HRRR_ONLY=1 keeps only real HRRR classes and is the
-// explicit HRRR-only mode. Intensity/color comes from the collocated
+// Intensity/color comes from the collocated
 // reflectivity frame, never from the type overlay, and a cell is written only
 // where that displayed reflectivity is visible.
 constexpr uint16_t kPrecipTypeEmpty = 1;
@@ -178,7 +176,6 @@ struct Options {
     bool dataDirFromCli = false;
     bool once = false;
     bool validate = false;
-    bool hrrrOnly = false;
     int intervalSeconds = 120;
     int maxFrames = 180;
     double centerLat = 39.5;
@@ -384,7 +381,6 @@ void printUsage(const char* program) {
         << "  --grid-step-deg DEG   Cartesian grid spacing (default: 0.02)\n"
         << "  --polar               Use polar RDA output instead of Cartesian\n"
         << "  --no-hrrr             Disable the real HRRR categorical overlay extension\n"
-        << "  --hrrr-only           Keep only real HRRR classes (same as SC_MRMS_HRRR_ONLY=1)\n"
         << "  --center-lat DEG      Polar center latitude (default: 39.5)\n"
         << "  --center-lon DEG      Polar center longitude (default: -98.5)\n"
         << "  --rays N              Reflectivity ray count, polar only (default: 1440)\n"
@@ -427,10 +423,6 @@ bool parseOptions(int argc, char** argv, Options& options) {
         }
         if (arg == "--no-hrrr") {
             options.useHrrr = false;
-            continue;
-        }
-        if (arg == "--hrrr-only") {
-            options.hrrrOnly = true;
             continue;
         }
         if (arg == "--data-dir") {
@@ -524,11 +516,6 @@ bool parseOptions(int argc, char** argv, Options& options) {
             return false;
         }
     }
-    if (options.hrrrOnly && !options.useHrrr) {
-        logError("--hrrr-only cannot be combined with --no-hrrr");
-        return false;
-    }
-    if (options.hrrrOnly) setenv("MRMS_HRRR_ONLY", "1", 1);
     return true;
 }
 
@@ -1741,8 +1728,6 @@ bool decodeHrrrPressureProfile(const std::string& grib, const GribGrid& grid,
 
 bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
                                  HrrrProfile& out) {
-    if (mrmsEnv("MRMS_SKIP_HRRR_PROFILE") != nullptr) return false;
-
     std::tm tm{};
     gmtime_r(&target, &tm);
     tm.tm_min = 0;
@@ -1831,7 +1816,6 @@ bool fetchHrrrTemperatureProfile(const GribGrid& grid, std::time_t target,
     return false;
 }
 
-bool envFlagEnabled(const char* name, bool fallback);
 
 // US Standard Atmosphere heights (m MSL) of kProfileLevels. HRRR pressure
 // levels are not terrain-following; this maps each level to an approximate
@@ -1850,44 +1834,22 @@ constexpr int kDefaultProfileAboveGroundMarginM = 150;
 // layer the sea-level test reads, and reaches about 1.5-2 km above ground.
 constexpr int kWarmNoseLayerDepthM = 1400;
 
-int profileAboveGroundMarginM() {
-    const char* value = mrmsEnv("MRMS_PROFILE_ABOVE_GROUND_MARGIN_M");
-    if (value == nullptr || *value == '\0') return kDefaultProfileAboveGroundMarginM;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > 1000) {
-        return kDefaultProfileAboveGroundMarginM;
-    }
-    return static_cast<int>(parsed);
-}
+int profileAboveGroundMarginM() { return kDefaultProfileAboveGroundMarginM; }
 
 // HRRR fields are scattered from the native 3 km grid onto the 0.01-degree
 // MRMS grid one native point per cell, so only about one cell in thirteen
 // gets a value. Every per-cell profile check then fails on missing data
 // rather than on the real column. Give each empty cell the 2 m temperature,
 // dewpoint, pressure-level temperatures and terrain of the nearest cell that
-// has HRRR data, all from that one cell, within MRMS_HRRR_PROFILE_FILL_CELLS
-// (Chebyshev distance; 0 disables). Cells that already have a value keep it.
+// has HRRR data, all from that one cell, within kDefaultHrrrProfileFillCells
+// (Chebyshev distance). Cells that already have a value keep it.
 constexpr int kDefaultHrrrProfileFillCells = 4;
 
-int hrrrProfileFillCells() {
-    const char* value = mrmsEnv("MRMS_HRRR_PROFILE_FILL_CELLS");
-    if (value == nullptr || *value == '\0') return kDefaultHrrrProfileFillCells;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > 50) {
-        return kDefaultHrrrProfileFillCells;
-    }
-    return static_cast<int>(parsed);
-}
+int hrrrProfileFillCells() { return kDefaultHrrrProfileFillCells; }
 
 void fillHrrrProfileGaps(const GribGrid& grid, std::vector<int16_t>& terrainM,
                          HrrrProfile& profile) {
     const int radius = hrrrProfileFillCells();
-    if (radius <= 0) {
-        logInfo("HRRR profile gap fill: off (MRMS_HRRR_PROFILE_FILL_CELLS=0)");
-        return;
-    }
     const long ni = grid.ni;
     const long nj = grid.nj;
     if (ni <= 0 || nj <= 0) return;
@@ -1970,14 +1932,9 @@ void fillHrrrProfileGaps(const GribGrid& grid, std::vector<int16_t>& terrainM,
 }
 
 // Fills HrrrProfile::firstLevelAboveGround from the real HRRR orography.
-// MRMS_PROFILE_TERRAIN=0 skips it and restores the terrain-blind profile gate.
 void assignFirstLevelAboveGround(const std::vector<int16_t>& terrainM,
                                  HrrrProfile& profile) {
     profile.firstLevelAboveGround.clear();
-    if (!envFlagEnabled("MRMS_PROFILE_TERRAIN", true)) {
-        logInfo("HRRR profile terrain masking: off (MRMS_PROFILE_TERRAIN=0)");
-        return;
-    }
     if (terrainM.empty() || terrainM.size() != profile.t2mC.size()) {
         logError("HRRR terrain does not match the temperature profile grid; "
                  "profile gate will read every pressure level");
@@ -2153,87 +2110,24 @@ struct MetarTypeGrid {
     std::vector<uint8_t> voteWeight;
 };
 
-bool envFlagEnabled(const char* name, bool fallback) {
-    const char* value = mrmsEnv(name);
-    if (value == nullptr || *value == '\0') return fallback;
-    return std::strcmp(value, "0") != 0 && std::strcmp(value, "off") != 0 &&
-           std::strcmp(value, "OFF") != 0 && std::strcmp(value, "Off") != 0 &&
-           std::strcmp(value, "no") != 0 && std::strcmp(value, "NO") != 0 &&
-           std::strcmp(value, "false") != 0 &&
-           std::strcmp(value, "FALSE") != 0;
-}
-
-bool consensusEnabled() {
-    return envFlagEnabled("MRMS_PRECIP_CONSENSUS", true);
-}
-
-// Explicit HRRR-only mode. It can be reached from the command line with
-// --hrrr-only or from the service environment with MRMS_HRRR_ONLY=1.
-bool hrrrOnlyEnabled() {
-    return envFlagEnabled("MRMS_HRRR_ONLY", false);
-}
-
-// HRRR is the authoritative base by default. MRMS snow and recent METAR
-// fact-checks are still consulted above it; MRMS_HRRR_AUTHORITATIVE=0 restores
-// the older weighted consensus. HRRR-only mode always keeps authority.
-bool hrrrAuthoritativeEnabled() {
-    return hrrrOnlyEnabled() ||
-           envFlagEnabled("MRMS_HRRR_AUTHORITATIVE", true);
-}
-
-// In authoritative mode, require this many native snow cells in the real block
-// collapsed into one output cell before writing snow. Default 1 preserves the
-// correct HRRR snow even when it is the only snow vote in a fence block; 2+ is
-// an optional stricter experiment and can discard real isolated snow.
-int hrrrAuthoritativeSnowBlockMin() {
-    const char* value =
-        mrmsEnv("MRMS_HRRR_AUTHORITATIVE_SNOW_BLOCK_MIN");
-    if (value == nullptr || *value == '\0') return 1;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > 4) return 1;
-    return static_cast<int>(parsed);
-}
+// Native snow cells needed in the block collapsed into one output cell before
+// snow is written. 1 keeps the correct HRRR snow even when it is the only snow
+// vote in a fence block; higher values discard real isolated snow.
+int hrrrAuthoritativeSnowBlockMin() { return 1; }
 
 // Authoritative HRRR range fill. A cell with no direct HRRR class takes the
 // nearest real HRRR class within this square radius. Ties prefer frozen and
-// snow classes over rain. 0 disables range fill and keeps only direct HRRR
-// categorical cells.
-long hrrrAuthoritativeCoverageCells() {
-    const char* value = mrmsEnv("MRMS_HRRR_AUTH_COVERAGE_CELLS");
-    if (value == nullptr || *value == '\0') return 25;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > 250) return 25;
-    return parsed;
-}
+// snow classes over rain.
+long hrrrAuthoritativeCoverageCells() { return 25; }
 
 // A METAR temperature cannot fact-check a cell whose real HRRR terrain is far
 // above the station. 300 m keeps valley stations from vetoing snow over nearby
 // mountains; 0 disables all elevation handling, including lapse adjustment.
-int metarElevationMatchMaxM() {
-    const char* value = mrmsEnv("MRMS_METAR_ELEVATION_MATCH_M");
-    if (value == nullptr || *value == '\0') return kDefaultMetarElevationMatchM;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > 3000) {
-        return kDefaultMetarElevationMatchM;
-    }
-    return static_cast<int>(parsed);
-}
+int metarElevationMatchMaxM() { return kDefaultMetarElevationMatchM; }
 
 // Grid-cell radius for METAR temperature fact-checks. 0 disables the fact-check
 // while leaving present-weather votes intact.
-int metarFactCheckMaxCells() {
-    const char* value = mrmsEnv("MRMS_METAR_FACTCHECK_MAX_CELLS");
-    if (value == nullptr || *value == '\0') return kDefaultMetarFactCheckCells;
-    char* end = nullptr;
-    const long parsed = std::strtol(value, &end, 10);
-    if (end == value || parsed < 0 || parsed > kMetarMaxGridCells) {
-        return kDefaultMetarFactCheckCells;
-    }
-    return static_cast<int>(parsed);
-}
+int metarFactCheckMaxCells() { return kDefaultMetarFactCheckCells; }
 
 std::vector<std::string> splitCsvLine(const std::string& line) {
     std::vector<std::string> fields;
@@ -2781,36 +2675,7 @@ struct SnowCorrectionThresholds {
     double warmNoseMaxC = 1.0;
 };
 
-// The 0.02-degree output drops three of every four native MRMS cells. Real
-// HRRR snow corrections often land on those dropped cells, so recover them
-// with a narrow real-class check instead of losing them. Enabled by default;
-// MRMS_PRECIP_2X2_SNOW=0 restores the old nearest/top-left behavior for A/B.
-bool precipSnowRecoveryEnabled() {
-    const char* value = mrmsEnv("MRMS_PRECIP_2X2_SNOW");
-    return value == nullptr || (std::strcmp(value, "0") != 0 &&
-                                std::strcmp(value, "off") != 0 &&
-                                std::strcmp(value, "OFF") != 0);
-}
-
-SnowCorrectionThresholds snowCorrectionThresholdsFromEnv() {
-    SnowCorrectionThresholds thresholds;
-    auto read = [](const char* name, double fallback, double low, double high) {
-        const char* value = mrmsEnv(name);
-        if (value == nullptr || *value == '\0') return fallback;
-        char* end = nullptr;
-        const double parsed = std::strtod(value, &end);
-        if (end == value || parsed < low || parsed > high ||
-            !std::isfinite(parsed)) {
-            return fallback;
-        }
-        return parsed;
-    };
-    thresholds.wetBulbMaxC =
-        read("MRMS_HRRR_SNOW_TW_MAX_C", thresholds.wetBulbMaxC, -2.0, 2.0);
-    thresholds.warmNoseMaxC =
-        read("MRMS_HRRR_SNOW_WARMNOSE_MAX_C", thresholds.warmNoseMaxC, -1.0, 2.0);
-    return thresholds;
-}
+SnowCorrectionThresholds snowCorrectionThresholds() { return {}; }
 
 // Snow correction for the known MRMS rain bias in warm-surface winter events.
 // HRRR microphysics must actually say snow; the real 2 m wet-bulb and the real
@@ -2863,32 +2728,13 @@ bool mergeHrrrTypes(GribData& precip, const HrrrTypes& hrrr,
         logError("HRRR categorical grid does not match the MRMS PrecipFlag grid");
         return false;
     }
-    auto envOff = [](const char* name) {
-        const char* value = mrmsEnv(name);
-        return value != nullptr &&
-               (std::strcmp(value, "0") == 0 || std::strcmp(value, "off") == 0 ||
-                std::strcmp(value, "OFF") == 0);
-    };
-    auto envEnabled = [&envOff](const char* name, bool fallback) {
-        const char* value = mrmsEnv(name);
-        if (value == nullptr || *value == '\0') return fallback;
-        return !envOff(name);
-    };
     const bool profileAvailable = profile.valid();
-    const bool restoreBoth =
-        mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
-    const bool allowRainFill =
-        restoreBoth || envEnabled("MRMS_HRRR_RAIN_FILL", kDefaultHrrrRainFill);
-    // MRMS_HRRR_SNOW_FILL=1 restores the old snow-only fill for A/B tests.
-    const bool allowSnowFill =
-        restoreBoth || kDefaultHrrrSnowFill ||
-        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
-    const bool allowSnowCorrection = !envOff("MRMS_HRRR_SNOW_CORRECTION");
-    // Default final behavior observed in the A/B cycles. Setting 0 restores
-    // the old snow-correction path that could relabel MRMS rain as snow.
-    const bool snowFillOnly = envEnabled("MRMS_HRRR_SNOW_FILL_ONLY", true);
+    constexpr bool allowRainFill = kDefaultHrrrRainFill;
+    constexpr bool allowSnowFill = kDefaultHrrrSnowFill;
+    constexpr bool allowSnowCorrection = true;
+    constexpr bool snowFillOnly = true;
     const SnowCorrectionThresholds snowThresholds =
-        snowCorrectionThresholdsFromEnv();
+        snowCorrectionThresholds();
     for (size_t i = 0; i < precip.values.size() && i < hrrr.data.size(); ++i) {
         const uint8_t hrrrType = hrrr.data[i];
         if (hrrrType == 0) continue;
@@ -3000,55 +2846,21 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
         metar = nullptr;
     }
 
-    auto envOff = [](const char* name) {
-        const char* value = mrmsEnv(name);
-        return value != nullptr &&
-               (std::strcmp(value, "0") == 0 || std::strcmp(value, "off") == 0 ||
-                std::strcmp(value, "OFF") == 0);
-    };
-    auto envEnabled = [&envOff](const char* name, bool fallback) {
-        const char* value = mrmsEnv(name);
-        if (value == nullptr || *value == '\0') return fallback;
-        return !envOff(name);
-    };
-    const bool restoreBoth = mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr;
-    const bool allowRainFill =
-        restoreBoth || envEnabled("MRMS_HRRR_RAIN_FILL", kDefaultHrrrRainFill);
-    const bool allowSnowFill =
-        restoreBoth || kDefaultHrrrSnowFill ||
-        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
-    const bool allowSnowCorrection = !envOff("MRMS_HRRR_SNOW_CORRECTION");
-    const bool snowFillOnly = envEnabled("MRMS_HRRR_SNOW_FILL_ONLY", true);
-    const bool hrrrOnly = hrrrOnlyEnabled();
-    const bool hrrrAuthoritative = hrrrAuthoritativeEnabled();
-    const bool metarFactCheckEnabled = !hrrrOnly && metar != nullptr;
-    const long hrrrCoverageRadius =
-        hrrrAuthoritative ? hrrrAuthoritativeCoverageCells() : 0;
+    constexpr bool allowRainFill = kDefaultHrrrRainFill;
+    constexpr bool allowSnowFill = kDefaultHrrrSnowFill;
+    constexpr bool allowSnowCorrection = true;
+    constexpr bool snowFillOnly = true;
+    const bool metarFactCheckEnabled = metar != nullptr;
+    const long hrrrCoverageRadius = hrrrAuthoritativeCoverageCells();
     const SnowCorrectionThresholds snowThresholds =
-        snowCorrectionThresholdsFromEnv();
+        snowCorrectionThresholds();
 
     constexpr uint8_t kSourceMrms = 0;
     constexpr uint8_t kSourceHrrr = 1;
     constexpr uint8_t kSourceMetar = 2;
     constexpr uint8_t kSourceNone = 3;
-    const long snowSupportRadius = []() -> long {
-        const char* value =
-            mrmsEnv("MRMS_CONSENSUS_SNOW_SUPPORT_CELLS");
-        if (value == nullptr || *value == '\0') return 25;
-        char* end = nullptr;
-        const long parsed = std::strtol(value, &end, 10);
-        if (end == value || parsed < 0 || parsed > 100) return 25;
-        return parsed;
-    }();
-    const uint16_t snowSupportMinCells = []() -> uint16_t {
-        const char* value =
-            mrmsEnv("MRMS_CONSENSUS_SNOW_SUPPORT_MIN_CELLS");
-        if (value == nullptr || *value == '\0') return 200;
-        char* end = nullptr;
-        const long parsed = std::strtol(value, &end, 10);
-        if (end == value || parsed < 1 || parsed > 500) return 200;
-        return static_cast<uint16_t>(parsed);
-    }();
+    constexpr long snowSupportRadius = 25;
+    constexpr uint16_t snowSupportMinCells = 200;
 
     // Gate the real HRRR categorical field before it gets any vote weight.
     auto hrrrSupportedType = [&](size_t index) -> uint8_t {
@@ -3133,22 +2945,17 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
     uint32_t hrrrAuthoritativeFilledCells = 0;
     uint32_t mrmsValidCells = 0;
     uint32_t hrrrOutsideMrmsSkipped = 0;
-    // In the default authoritative path MRMS PrecipFlag is the published
-    // footprint. HRRR coverage is built over the full domain so single-site
-    // sampling can use it, but the MRMS pseudo-station still publishes only
-    // inside the footprint. HRRR-only suppresses MRMS and uses HRRR as both
-    // footprint and type.
-    const bool restrictToMrmsValid = hrrrAuthoritative && !hrrrOnly;
+    // MRMS PrecipFlag is the published footprint. HRRR coverage is built over
+    // the full domain so single-site sampling can use it, but the MRMS
+    // pseudo-station still publishes only inside the footprint.
     std::vector<uint8_t> mrmsValid(count, 0);
-    if (restrictToMrmsValid) {
-        for (size_t i = 0; i < count; ++i) {
-            if (precipType(precip.values[i]) != kPrecipTypeEmpty) {
-                mrmsValid[i] = 1;
-                ++mrmsValidCells;
-            }
+    for (size_t i = 0; i < count; ++i) {
+        if (precipType(precip.values[i]) != kPrecipTypeEmpty) {
+            mrmsValid[i] = 1;
+            ++mrmsValidCells;
         }
     }
-    if (hrrrAuthoritative && hrrr != nullptr && hrrr->data.size() == count &&
+    if (hrrr != nullptr && hrrr->data.size() == count &&
         ni > 0 && nj > 0) {
         for (size_t i = 0; i < count; ++i) {
             const uint8_t rawType = hrrr->data[i];
@@ -3313,7 +3120,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
         // The full-domain grid always resolves a type where a real source
         // votes. The published MRMS pseudo-station may still be footprint
         // limited; that gate is applied only at the end of this loop.
-        const bool nationalCell = !restrictToMrmsValid || mrmsValid[i] != 0;
+        const bool nationalCell = mrmsValid[i] != 0;
 
         auto addVote = [&](uint8_t type, uint8_t source, float weight) {
             if (type == kPrecipTypeEmpty || type >= votes.size() ||
@@ -3325,10 +3132,8 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
         };
 
         const uint8_t mrmsType = precipType(precip.values[i]);
-        if (!hrrrOnly) {
-            addVote(mrmsType, kSourceMrms, static_cast<float>(kMrmsVoteWeight));
-            if (mrmsType != kPrecipTypeEmpty && nationalCell) ++mrmsVoteCells;
-        }
+        addVote(mrmsType, kSourceMrms, static_cast<float>(kMrmsVoteWeight));
+        if (mrmsType != kPrecipTypeEmpty && nationalCell) ++mrmsVoteCells;
 
         uint8_t metarType = kPrecipTypeEmpty;
         uint8_t metarBand = kMetarTempBandUnknown;
@@ -3338,15 +3143,13 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
                 metarBand = metar->temperatureBand[i];
             }
         }
-        if (!hrrrOnly) {
-            const float metarWeight =
-                metar != nullptr && i < metar->voteWeight.size()
-                    ? static_cast<float>(kMetarVoteWeight) *
-                          static_cast<float>(metar->voteWeight[i]) / 255.0f
-                    : 0.0f;
-            addVote(metarType, kSourceMetar, metarWeight);
-            if (metarType != kPrecipTypeEmpty && nationalCell) ++metarVoteCells;
-        }
+        const float metarWeight =
+            metar != nullptr && i < metar->voteWeight.size()
+                ? static_cast<float>(kMetarVoteWeight) *
+                      static_cast<float>(metar->voteWeight[i]) / 255.0f
+                : 0.0f;
+        addVote(metarType, kSourceMetar, metarWeight);
+        if (metarType != kPrecipTypeEmpty && nationalCell) ++metarVoteCells;
 
         const uint8_t hrrrCoverageType =
             hrrr != nullptr && i < hrrrCoverage.size()
@@ -3377,7 +3180,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
         }
 
         bool profileGateRejected = false;
-        if (hrrrAuthoritative && haveHrrrCoverage && !factCheckRejected &&
+        if (haveHrrrCoverage && !factCheckRejected &&
             !authoritativeProfileAllows(hrrrCoverageType, i)) {
             profileGateRejected = true;
             if (nationalCell) {
@@ -3385,8 +3188,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
                 ++hrrrProfileRejectsByType[hrrrCoverageType];
             }
         }
-        const bool authoritativeHrrrVote = hrrrAuthoritative &&
-                                           haveHrrrCoverage &&
+        const bool authoritativeHrrrVote = haveHrrrCoverage &&
                                            !factCheckRejected &&
                                            !profileGateRejected;
         uint8_t hrrrVoteType = kPrecipTypeEmpty;
@@ -3432,8 +3234,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
             // MRMS snow is the explicit exception to HRRR authority. It always
             // replaces HRRR rain; it replaces HRRR sleet or freezing rain only
             // when the METARs and the HRRR column back snow up.
-            if (!hrrrOnly && mrmsType == kPrecipTypeSnow &&
-                winner != kPrecipTypeSnow) {
+            if (mrmsType == kPrecipTypeSnow && winner != kPrecipTypeSnow) {
                 const bool iceClass = winner == kPrecipTypeSleet ||
                                       winner == kPrecipTypeFreezingRain;
                 if (!iceClass || mrmsSnowMayOverrideIce(i, metarType)) {
@@ -3467,7 +3268,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
                 if (votes[type] == winnerVotes) ++tiedWinners;
             }
             if (tiedWinners > 1 && nationalCell) ++tiedCells;
-            if (!hrrrOnly && mrmsType == kPrecipTypeSnow &&
+            if (mrmsType == kPrecipTypeSnow &&
                 haveHrrrCoverage && factCheckRejected &&
                 winner == kPrecipTypeSnow && nationalCell) {
                 ++mrmsSnowOverrides;
@@ -3488,10 +3289,7 @@ bool buildConsensusPrecipTypes(GribData& precip, const HrrrTypes* hrrr,
         applyResolved(i, winner, mrmsType);
     }
 
-    logInfo("Precip consensus: hrrr-authoritative=" +
-            std::string(hrrrAuthoritative ? "on" : "off") +
-            " hrrr-only=" + std::string(hrrrOnly ? "on" : "off") +
-            " hrrr-authoritative-cells=" +
+    logInfo("Precip consensus: hrrr-authoritative-cells=" +
             std::to_string(hrrrAuthoritativeCells) +
             " hrrr-auth-seed-cells=" +
             std::to_string(hrrrAuthoritativeSeedCells) +
@@ -3909,10 +3707,6 @@ ModelFrame downsampleToGrid(const GribData& data, const GribData* reflectivityDa
                 // are the wrong ones. At the fixed 0.02-degree output the vote
                 // covers only those collapsed native cells; no class IDs are
                 // averaged and every candidate is still reflectivity-masked.
-                const bool authoritativeBlockVote =
-                    (consensusEnabled() || hrrrOnlyEnabled()) &&
-                    hrrrAuthoritativeEnabled() &&
-                    hrrrAuthoritativeSnowBlockMin() > 0;
                 const long nativePerOutput =
                     data.grid.di > 0.0
                         ? std::max(
@@ -3927,7 +3721,7 @@ ModelFrame downsampleToGrid(const GribData& data, const GribData* reflectivityDa
                     const uint16_t type = precipType(data.values[srcIndex]);
                     if (type == kPrecipTypeEmpty) continue;
                     value = type;
-                } else if (authoritativeBlockVote) {
+                } else {
                     const int snowMin =
                         nativePerOutput <= 1
                             ? 1
@@ -3969,102 +3763,6 @@ ModelFrame downsampleToGrid(const GribData& data, const GribData* reflectivityDa
                     }
                     if (chosen == kPrecipTypeEmpty) continue;
                     value = chosen;
-                } else if (!fullGrid && precipSnowRecoveryEnabled()) {
-                    // Recover HRRR-corrected snow that would otherwise be
-                    // discarded by the 0.01 -> 0.02 downsample. Recovery must
-                    // not overwrite a native 2x2 block that already contains a
-                    // competing real class (rain/sleet/freezing rain): that is
-                    // what produced isolated snow cells beside rain. Every
-                    // candidate is still masked by its own collocated MRMS
-                    // reflectivity; no class is averaged or synthesized.
-                    uint16_t chosen = kPrecipTypeEmpty;
-                    const uint16_t topType = precipType(data.values[srcIndex]);
-                    if (topType != kPrecipTypeEmpty && reflectivityData &&
-                        static_cast<size_t>(srcRow) < static_cast<size_t>(reflectivityData->grid.nj) &&
-                        static_cast<size_t>(srcCol) < static_cast<size_t>(reflectivityData->grid.ni)) {
-                        const size_t reflIndex =
-                            static_cast<size_t>(srcRow) *
-                                static_cast<size_t>(reflectivityData->grid.ni) +
-                            static_cast<size_t>(srcCol);
-                        if (reflectivityPixelValid(reflectivityData->values[reflIndex])) {
-                            chosen = topType;
-                        }
-                    }
-                    if (chosen != kPrecipTypeSnow &&
-                        chosen != kPrecipTypeSleet &&
-                        chosen != kPrecipTypeFreezingRain) {
-                        bool nativeBlockHasCompetingPrecip = false;
-                        for (int br = 0; br < 2 && !nativeBlockHasCompetingPrecip; ++br) {
-                            for (int bc = 0; bc < 2; ++bc) {
-                                const long nativeRow = srcRow + br;
-                                const long nativeCol = srcCol + bc;
-                                if (nativeRow < 0 || nativeCol < 0 ||
-                                    nativeRow >= data.grid.nj ||
-                                    nativeCol >= data.grid.ni) {
-                                    continue;
-                                }
-                                const uint16_t nativeType = precipType(data.values[
-                                    static_cast<size_t>(nativeRow) *
-                                        static_cast<size_t>(data.grid.ni) +
-                                    static_cast<size_t>(nativeCol)]);
-                                if (nativeType != kPrecipTypeEmpty &&
-                                    nativeType != kPrecipTypeSnow) {
-                                    nativeBlockHasCompetingPrecip = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (!nativeBlockHasCompetingPrecip) {
-                            for (int dr = 0; dr < 2 && chosen != kPrecipTypeSnow; ++dr) {
-                                for (int dc = 0; dc < 2; ++dc) {
-                                    if (dr == 0 && dc == 0) continue;
-                                    const long nativeRow = srcRow + dr;
-                                    const long nativeCol = srcCol + dc;
-                                    if (nativeRow < 0 || nativeCol < 0 ||
-                                        nativeRow >= data.grid.nj ||
-                                        nativeCol >= data.grid.ni ||
-                                        data.values[static_cast<size_t>(nativeRow) *
-                                                        static_cast<size_t>(data.grid.ni) +
-                                                    static_cast<size_t>(nativeCol)] !=
-                                            kRawHrrrSnow) {
-                                        continue;
-                                    }
-                                    if (!reflectivityData ||
-                                        static_cast<size_t>(nativeRow) >=
-                                            static_cast<size_t>(reflectivityData->grid.nj) ||
-                                        static_cast<size_t>(nativeCol) >=
-                                            static_cast<size_t>(reflectivityData->grid.ni)) {
-                                        continue;
-                                    }
-                                    const size_t reflIndex =
-                                        static_cast<size_t>(nativeRow) *
-                                            static_cast<size_t>(reflectivityData->grid.ni) +
-                                        static_cast<size_t>(nativeCol);
-                                    if (reflectivityPixelValid(
-                                            reflectivityData->values[reflIndex])) {
-                                        chosen = kPrecipTypeSnow;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (chosen == kPrecipTypeEmpty) continue;
-                    value = chosen;
-                } else {
-                    const uint16_t type = precipType(data.values[srcIndex]);
-                    if (type == kPrecipTypeEmpty) continue;
-                    if (!reflectivityData ||
-                        static_cast<size_t>(srcRow) >= static_cast<size_t>(reflectivityData->grid.nj) ||
-                        static_cast<size_t>(srcCol) >= static_cast<size_t>(reflectivityData->grid.ni)) {
-                        continue;
-                    }
-                    const size_t reflIndex = static_cast<size_t>(srcRow) *
-                                             static_cast<size_t>(reflectivityData->grid.ni) +
-                                             static_cast<size_t>(srcCol);
-                    const double dbz = reflectivityData->values[reflIndex];
-                    if (!reflectivityPixelValid(dbz)) continue;
-                    value = type;
                 }
             } else {
                 if (!reflectivityValid(data.values[srcIndex])) continue;
@@ -4523,47 +4221,31 @@ bool runCycle(const Options& options, sqlite3* db) {
     // Real HRRR CICEP/CFRZR supplies sleet/freezing rain that MRMS cannot
     // encode. HRRR is the authoritative base by default; MRMS and recent METAR
     // still cast weighted votes and fact-check contradictions. MRMS snow wins
-    // where HRRR does not show snow. --hrrr-only or MRMS_HRRR_ONLY=1 keeps only
-    // HRRR classes. MRMS_HRRR_AUTHORITATIVE=0 restores weighted voting, and
-    // MRMS_PRECIP_CONSENSUS=0 restores the reverted HRRR-merge baseline. Every
-    // result is still masked by observed reflectivity below.
+    // where HRRR does not show snow. Every result is still masked by observed
+    // reflectivity below.
     HrrrTypes hrrrTypes;
     HrrrProfile hrrrProfile;
     const bool hrrrReady =
         fetchHrrrTypes(reflectivityData.grid, reflectivityData.timestamp,
                        options.useHrrr, hrrrTypes, hrrrProfile);
-    // HRRR-only always uses the same consensus path, even if an older
-    // MRMS_PRECIP_CONSENSUS=0 setting is still present in the environment.
     std::vector<uint8_t> fullResolved;
-    bool fullConsensusReady = false;
-    if (consensusEnabled() || hrrrOnlyEnabled()) {
-        MetarTypeGrid metarTypes;
-        const bool metarReady =
-            !hrrrOnlyEnabled() &&
-            fetchMetarTypes(reflectivityData.grid, reflectivityData.timestamp,
-                            hrrrReady ? &hrrrTypes.terrainM : nullptr,
-                            metarTypes);
-        fullConsensusReady = buildConsensusPrecipTypes(
-            precipData, hrrrReady ? &hrrrTypes : nullptr,
-            hrrrReady ? &hrrrProfile : nullptr,
-            metarReady ? &metarTypes : nullptr, &fullResolved);
-        if (!fullConsensusReady) {
-            logError("Precip consensus failed; restoring gated HRRR baseline");
-            if (hrrrReady) {
-                uint32_t hrrrAdded = 0;
-                uint32_t hrrrOverridden = 0;
-                uint32_t hrrrGated = 0;
-                mergeHrrrTypes(precipData, hrrrTypes, hrrrProfile, hrrrAdded,
-                               hrrrOverridden, hrrrGated);
-            }
-        }
-    } else if (hrrrReady) {
-        uint32_t hrrrAdded = 0;
-        uint32_t hrrrOverridden = 0;
-        uint32_t hrrrGated = 0;
-        if (!mergeHrrrTypes(precipData, hrrrTypes, hrrrProfile, hrrrAdded,
-                            hrrrOverridden, hrrrGated)) {
-            logError("HRRR merge failed; continuing with MRMS-only types");
+    MetarTypeGrid metarTypes;
+    const bool metarReady =
+        fetchMetarTypes(reflectivityData.grid, reflectivityData.timestamp,
+                        hrrrReady ? &hrrrTypes.terrainM : nullptr,
+                        metarTypes);
+    const bool fullConsensusReady = buildConsensusPrecipTypes(
+        precipData, hrrrReady ? &hrrrTypes : nullptr,
+        hrrrReady ? &hrrrProfile : nullptr,
+        metarReady ? &metarTypes : nullptr, &fullResolved);
+    if (!fullConsensusReady) {
+        logError("Precip consensus failed; restoring gated HRRR baseline");
+        if (hrrrReady) {
+            uint32_t hrrrAdded = 0;
+            uint32_t hrrrOverridden = 0;
+            uint32_t hrrrGated = 0;
+            mergeHrrrTypes(precipData, hrrrTypes, hrrrProfile, hrrrAdded,
+                           hrrrOverridden, hrrrGated);
         }
     }
 
@@ -4625,9 +4307,6 @@ int run(int argc, char** argv) {
     } s3ClientReset;
     g_s3 = sci::aws::make_public_s3_client();
 
-    const bool verbose = mrmsEnv("MRMS_VERBOSE") != nullptr;
-    (void)verbose;
-
     std::string geometryInfo;
     if (options.useGrid) {
         geometryInfo = " grid-step=" + std::to_string(options.gridStepDeg) + "deg" +
@@ -4643,46 +4322,19 @@ int run(int argc, char** argv) {
                        std::to_string(precipGeom.gateSpacingKm) + "km" +
                        " (polar)";
     }
-    const bool hrrrEffective =
-        options.useHrrr && mrmsEnv("MRMS_SKIP_HRRR") == nullptr;
-    const char* snowCorrectionEnv = mrmsEnv("MRMS_HRRR_SNOW_CORRECTION");
-    const bool snowCorrection = snowCorrectionEnv == nullptr ||
-                                (std::strcmp(snowCorrectionEnv, "0") != 0 &&
-                                 std::strcmp(snowCorrectionEnv, "off") != 0 &&
-                                 std::strcmp(snowCorrectionEnv, "OFF") != 0);
-    const bool snowFillAB =
-        mrmsEnv("MRMS_HRRR_RAIN_SNOW_FILL") != nullptr ||
-        mrmsEnv("MRMS_HRRR_SNOW_FILL") != nullptr;
+    const bool skipHrrr = mrmsEnv("MRMS_SKIP_HRRR") != nullptr;
+    const bool skipMetar = mrmsEnv("MRMS_SKIP_METAR") != nullptr;
+    const bool hrrrEffective = options.useHrrr && !skipHrrr;
     logInfo("MRMS processor starting data-dir=" + options.dataDir.string() + " (" +
             sci::core::data_dir_source(options.dataDirFromCli ? options.dataDir.string() : "") + ")" +
             " center=" + std::to_string(options.centerLat) + "," +
             std::to_string(options.centerLon) + geometryInfo +
-            " hrrr-gated-profile=" + (hrrrEffective ? "on" : "off") +
-            " hrrr-frozen-phase=" + (hrrrEffective ? "wet-bulb" : "off") +
-            " hrrr-snow-correction=" +
-            (hrrrEffective && snowCorrection && !snowFillAB ? "on" : "off") +
-            " precip-consensus=" +
-            (consensusEnabled() || hrrrOnlyEnabled() ? "on" : "off") +
-            " hrrr-authoritative=" +
-            (hrrrAuthoritativeEnabled() ? "on" : "off") +
-            " hrrr-only=" + (hrrrOnlyEnabled() ? "on" : "off") +
+            " hrrr=" + (hrrrEffective ? "on" : "off") +
+            " metar=" + (skipMetar ? "off" : "on") +
             " consensus-weights=mrms/" + std::to_string(kMrmsVoteWeight) +
             " hrrr/" + std::to_string(kHrrrVoteWeight) +
             " metar/" + std::to_string(kMetarVoteWeight) +
-            " metar-max-age-min=" +
-            std::to_string(kMetarMaxValidityOffsetMinutes) +
-            " metar-elevation-match-m=" +
-            std::to_string(metarElevationMatchMaxM()) +
-            " metar-factcheck-radius-cells=" +
-            std::to_string(metarFactCheckMaxCells()) +
-            " hrrr-auth-snow-block-min=" +
-            std::to_string(hrrrAuthoritativeSnowBlockMin()) +
-            " hrrr-auth-coverage-cells=" +
-            std::to_string(hrrrAuthoritativeCoverageCells()) +
-            " snow-downsample-recovery=" +
-            (precipSnowRecoveryEnabled() ? "on" : "off") +
-            (mrmsEnv("MRMS_SKIP_HRRR") != nullptr ? " (MRMS_SKIP_HRRR)" : "") +
-            (mrmsEnv("MRMS_SKIP_METAR") != nullptr ? " (MRMS_SKIP_METAR)" : ""));
+            " metar-max-age-min=" + std::to_string(kMetarMaxValidityOffsetMinutes));
 
     int result = 0;
     if (options.once) {
