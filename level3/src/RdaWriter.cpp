@@ -327,10 +327,18 @@ std::string RdaWriter::CreateMetadataJson(const ModelFrame& frame, uint32_t vali
         qr = {0.0f, 100.0f};
     }
     
+    // Grid frames name their own product. MRMS reflectivity borrows Level III
+    // code 110, which is no longer in the product table, so a code lookup
+    // wrote "unknown"; the MRMS format check then judged every stored frame
+    // incompatible and purged all but the newest each cycle.
+    const std::string product = !frame.product_name.empty()
+                                    ? frame.product_name
+                                    : std::string(GetProductCategory(frame.product_code));
+
     std::stringstream ss;
     ss << "{";
     ss << "\"s\":\"" << frame.station_id << "\",";
-    ss << "\"p\":\"" << GetProductCategory(frame.product_code) << "\",";
+    ss << "\"p\":\"" << product << "\",";
     ss << "\"t\":\"" << frame.timestamp << "\",";
     ss << "\"f\":\"g\",";
     ss << "\"b\":" << (int)frame.storage_bits << ",";
