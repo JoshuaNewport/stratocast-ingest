@@ -94,7 +94,8 @@ int main(int argc, char* argv[]) {
             }
 
             sci::l3::RadarFrame frame = parser.ExtractRadarFrame();
-            frame.storage_bits = storage_bits;
+            // Native 16-bit products (DPR, DVL) keep their own depth.
+            if (!frame.native16) frame.storage_bits = storage_bits;
             
             const char* storage_category = sci::l3::GetProductStorageCategory(frame.product_code);
             const char* product_name = sci::l3::GetProductName(frame.product_code);

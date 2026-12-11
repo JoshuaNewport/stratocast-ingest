@@ -228,6 +228,9 @@ struct RadarFrame {
     float qmin;
     float qmax;
     uint8_t storage_bits = 8;
+    // True when the parser filled data with native 16-bit levels (DPR, DVL):
+    // writers must store them as-is, never widen them from 8 bits.
+    bool native16 = false;
     std::vector<uint16_t> data;
 };
 

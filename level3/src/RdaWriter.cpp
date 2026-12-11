@@ -56,7 +56,8 @@ static QuantRange GetQuantRange(int16_t product_code) {
     } else if (strcmp(category, "hydrometeor_classification") == 0) {
         return {0.0f, 10.0f};
     } else if (strcmp(category, "vil") == 0) {
-        // Digital VIL is decoded to kg/m^2 and stored on this range
+        // Fallback only: Digital VIL frames carry their own 16-bit range
+        // (0.01 kg/m^2 steps) from the parser.
         return {0.0f, 100.0f};
     } else if (strcmp(category, "precipitation") == 0 || 
                strcmp(category, "digital_acc_array") == 0 ||
@@ -112,7 +113,9 @@ bool RdaWriter::Write(const std::string& filename, const RadarFrame& frame) {
                 uint16_t val = frame.data[i];
                 int src_bits = GetSourceBitDepth(frame.product_code);
                 
-                if (src_bits == 4 && val <= 15) {
+                if (frame.native16) {
+                    // Already 16-bit levels from the parser.
+                } else if (src_bits == 4 && val <= 15) {
                     // 4-bit: scale 0-15 to 0-65535 (multiply by 4369 or similar)
                     val = static_cast<uint16_t>(val * 4369.0f / 15.0f);
                 } else if (src_bits == 8 && val <= 255) {

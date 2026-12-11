@@ -237,12 +237,17 @@ static float DecodeLevel3Float16(std::uint16_t hw) {
            (1.0f + static_cast<float>(fraction) / 1024.0f);
 }
 
-// Quantize decoded VIL (kg/m^2) back into 8-bit levels so the RDA can keep the
-// simple linear qmin/qmax model used by the renderer.
-static std::uint8_t QuantizeVil(float vil) {
+// Decoded VIL (kg/m^2) is stored as native 16-bit levels of 0.01 kg/m^2.
+// Levels 0 and 1 are the writers' no-data flags, so level 2 is 0.0 kg/m^2
+// (qmin = -0.02). Any VIL above zero gets at least level 3 (0.01), so light
+// VIL is never dropped or rounded down to zero.
+constexpr float kVilStep = 0.01f;
+constexpr float kVilQmin = -2.0f * kVilStep;
+constexpr float kVilQmax = kVilQmin + 65535.0f * kVilStep;
+static std::uint16_t QuantizeVil(float vil) {
     if (!std::isfinite(vil) || vil <= 0.0f) return 0;
-    constexpr float kVilMax = 100.0f;
-    return static_cast<std::uint8_t>(std::min(255.0f, std::round(vil * 255.0f / kVilMax)));
+    const float steps = std::max(1.0f, std::round(vil / kVilStep));
+    return static_cast<std::uint16_t>(std::min(65535.0f, 2.0f + steps));
 }
 
 // Digital VIL (product 134) is logarithmic above HW33 (log start).
@@ -274,8 +279,10 @@ static void DecodeDigitalVil(RadarFrame& frame, const ProductDescriptionBlock& p
         stored = QuantizeVil(vil);
     }
 
-    frame.qmin = 0.0f;
-    frame.qmax = 100.0f;
+    frame.qmin = kVilQmin;
+    frame.qmax = kVilQmax;
+    frame.storage_bits = 16;
+    frame.native16 = true;
 }
 
 Parser::Parser() : compressed_(false) {
@@ -795,6 +802,7 @@ RadarFrame Parser::ExtractRadarFrame() const {
                 frame.qmin = 0.0f;
                 frame.qmax = 65535.0f / scale_val;
                 frame.storage_bits = 16;
+                frame.native16 = true;
             }
             break;
         case 56:
@@ -812,8 +820,9 @@ RadarFrame Parser::ExtractRadarFrame() const {
             frame.qmin = -0.10f; frame.qmax = -0.10f + 255.0f * 0.05f;
             break;
         case 134:
-            // Digital VIL is decoded to kg/m^2 below.
-            frame.qmin = 0.0f; frame.qmax = 100.0f;
+            // Digital VIL is decoded to kg/m^2 below (DecodeDigitalVil sets
+            // the 16-bit range).
+            frame.qmin = kVilQmin; frame.qmax = kVilQmax;
             break;
         case 30:
             frame.qmin = 0.0f; frame.qmax = 64.0f;
