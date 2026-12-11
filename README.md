@@ -46,6 +46,13 @@ All S3 access (client setup, listings, downloads) goes through `sci_aws`;
 only the Level III SQS consumer is family-specific. `sci_mrms` uses the
 Level III RDA writer internally.
 
+## Status
+
+- **Level III** (`stratocast-l3`) and **MRMS** (`stratocast-mrms`) are stable
+  and have run for months of testing.
+- **Level II** (`stratocast-l2`) is a **work in progress**: its output format,
+  tilt naming and velocity dealiasing may still change.
+
 ## Products
 
 - **Level II** moments are stored as 16-bit values at the precision of the
