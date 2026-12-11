@@ -278,35 +278,6 @@ static void DecodeDigitalVil(RadarFrame& frame, const ProductDescriptionBlock& p
     frame.qmax = 100.0f;
 }
 
-// Legacy VIL (product 57) uses explicit per-level thresholds in HW31-46 rather
-// than a linear scale. HW31 is the "no data" marker; HW32-46 hold kg/m^2 values
-// for levels 1-15. Decode those thresholds before storing the frame.
-static void DecodeLegacyVil(RadarFrame& frame, const ProductDescriptionBlock& pdb) {
-    float thresholds[16] = {};
-    for (int i = 0; i < 16; ++i) {
-        const std::uint16_t th = pdb.data_level_thresholds[i];
-        if (i == 0 || (th & 0x8000u) != 0) {
-            thresholds[i] = 0.0f;
-            continue;
-        }
-
-        float scale = 1.0f;
-        if (th & 0x4000u) scale *= 0.01f;
-        if (th & 0x2000u) scale *= 0.05f;
-        if (th & 0x1000u) scale *= 0.1f;
-        if (th & 0x0100u) scale *= -1.0f;
-        thresholds[i] = static_cast<float>(th & 0x00FFu) * scale;
-    }
-
-    for (std::uint16_t& stored : frame.data) {
-        const std::uint16_t level = stored & 0x00FFu;
-        stored = QuantizeVil(level < 16 ? thresholds[level] : 0.0f);
-    }
-
-    frame.qmin = 0.0f;
-    frame.qmax = 100.0f;
-}
-
 Parser::Parser() : compressed_(false) {
     std::memset(&message_header_, 0, sizeof(message_header_));
     std::memset(&pdb_, 0, sizeof(pdb_));
@@ -699,7 +670,7 @@ static void RequantizeLegacy(RadarFrame& frame, const ProductDescriptionBlock& p
     }
 }
 
-// Raster products (NCR, NVL) are radar-centred Cartesian grids, row 0 north.
+// Raster products (NCR) are radar-centred Cartesian grids, row 0 north.
 // The store and renderer are polar, so resample once here: 360 one-degree
 // rays and gates half a grid cell long, each taking the cell under its centre.
 static void RasterToPolar(RadarFrame& frame) {
@@ -840,8 +811,8 @@ RadarFrame Parser::ExtractRadarFrame() const {
             // Legacy 16-level rainfall, re-quantized below to 0.05 in steps.
             frame.qmin = -0.10f; frame.qmax = -0.10f + 255.0f * 0.05f;
             break;
-        case 134: case 57:
-            // VIL products are decoded to kg/m^2 below.
+        case 134:
+            // Digital VIL is decoded to kg/m^2 below.
             frame.qmin = 0.0f; frame.qmax = 100.0f;
             break;
         case 30:
@@ -887,12 +858,10 @@ RadarFrame Parser::ExtractRadarFrame() const {
     }
 
     if (frame.ray_count > 0 && frame.gate_count > 0 && !frame.data.empty()) {
-        const bool raster = (pc == 37 || pc == 57);
+        const bool raster = (pc == 37);
         if (raster) RasterToPolar(frame);
         if (pc == 134) {
             DecodeDigitalVil(frame, pdb_);
-        } else if (pc == 57) {
-            DecodeLegacyVil(frame, pdb_);
         } else if (pc == 56) {
             RequantizeLegacy(frame, pdb_, 0.514444f);   // knots -> m/s
         } else if (pc == 37 || pc == 169 || pc == 78 || pc == 79 || pc == 80) {

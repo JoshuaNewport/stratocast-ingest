@@ -40,20 +40,23 @@ void ProductDatabase::InitializeProducts() {
     // bucket are listed: every AWIPS name costs one S3 listing per station per
     // poll, so retired products (N0R/N0V/N0Q/N0U families, NSW, N1P/N3P/NTP,
     // DPA, SPD, DSP, SDW, TRU) were removed after checking the live bucket on
-    // 2026-12-08. The storage category is the product id StratoCast requests.
+    // 2026-12-08. Legacy NVL (57) and OHA (169) were dropped on 2026-12-11:
+    // DVL (134) and DAA (170) carry the same fields at higher resolution. The storage category is the product id StratoCast requests.
     // AWIPS letters: NY = lowest (SAILS) cut, N0 = 0.5, NA = 0.9, N1 = 1.3,
     // NB = 1.8, N2 = 2.4, N3 = 3.1 degrees on most VCPs.
     add_product(37, "NCR", "Composite Reflectivity", {"NCR"}, "reflectivity", "composite_reflectivity", false, {0xBA07});
     add_product(56, "SRM", "Storm Relative Mean Radial Velocity", {"N0S"}, "velocity", "storm_relative_velocity", false, {0xAF1F});
-    add_product(57, "NVL", "Vertically Integrated Liquid", {"NVL"}, "vil", "vil", false, {0xBA07});
     // Symbology-based (non-grid) storm-cell products. These are stored through
     // FeatureFrame rather than the ray/gate bitmask path. NHI/NTV only appear
     // when the RPG detects hail/TVS, so they are often absent for hours.
     add_product(58, "STI", "Storm Tracking Information", {"NST"}, "storm_tracks", "storm_tracks", false, {2, 6, 9, 15, 23, 24, 25, 8});
     add_product(59, "HI", "Hail Index", {"NHI"}, "hail_index", "hail_index", false, {13, 14, 15, 19, 8, 10});
     add_product(61, "TVS", "Tornado Vortex Signature", {"NTV"}, "tornado", "tornado", false, {12, 15, 20, 26, 8, 10});
-    // Digital velocity (99) is only published above the super-res cuts.
-    add_product(99, "DV", "Digital Velocity", {"NBU", "N2U", "N3U"}, "digital_velocity", "digital_velocity", true, {16});
+    // Digital velocity (99) is only published above the super-res cuts, so it
+    // is stored with super-res velocity (154): together they give StratoCast
+    // one velocity product with every tilt (0.5-1.3 at 0.5 deg azimuth,
+    // 1.8-3.1 at 1 deg). Both use the same 0.5 m/s level scale.
+    add_product(99, "DV", "Digital Velocity", {"NBU", "N2U", "N3U"}, "digital_velocity", "super_res_velocity", true, {16});
     add_product(134, "DVL", "Digital Vertically Integrated Liquid", {"DVL"}, "vil", "digital_vil", true, {16});
     add_product(135, "EET", "Enhanced Echo Tops", {"EET"}, "echo_tops", "enhanced_echo_tops", true, {16});
     add_product(153, "SDR", "Super-Resolution Reflectivity", {"NYB", "N0B", "NAB", "N1B", "NBB", "N2B", "N3B"}, "super_res", "super_res_reflectivity", true, {16});
@@ -62,7 +65,6 @@ void ProductDatabase::InitializeProducts() {
     add_product(161, "DCC", "Digital Correlation Coefficient", {"NYC", "N0C", "NAC", "N1C", "NBC", "N2C", "N3C"}, "correlation_coefficient", "correlation_coefficient", true, {16});
     add_product(163, "DKD", "Digital Specific Differential Phase", {"NYK", "N0K", "NAK", "N1K", "NBK", "N2K", "N3K"}, "specific_differential_phase", "specific_differential_phase", true, {16});
     add_product(165, "DHC", "Digital Hydrometeor Classification", {"NYH", "N0H", "NAH", "N1H", "NBH", "N2H", "N3H"}, "hydrometeor_classification", "hydrometeor_classification", true, {16});
-    add_product(169, "OHA", "One Hour Accumulation", {"OHA"}, "one_hour_acc", "one_hour_acc", true, {0xAF1F});
     add_product(170, "DAA", "Digital Accumulation Array", {"DAA"}, "digital_acc_array", "digital_acc_array", true, {16});
     add_product(172, "DTA", "Digital Storm Total Accumulation", {"DTA"}, "digital_storm_total_acc", "digital_storm_total_acc", true, {16});
     // DUA is user-selectable; the bucket only carries the 3-hour (DU3) and

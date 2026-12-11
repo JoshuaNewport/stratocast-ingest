@@ -53,27 +53,24 @@ Storage categories group related products together in the same directory, allowi
 |---|---|---|---|
 | `spectrum_width` | 30 | SW | Spectrum width |
 | `velocity` | 56 | SRM | Storm-relative mean radial velocity |
-| `vil` | 57 | NVL | Vertically integrated liquid |
 | `one_hour_rain_acc` | 78 | N1P | 1-hour rainfall accumulation |
 | `three_hour_rain_acc` | 79 | N3P | 3-hour rainfall accumulation |
 | `storm_total_acc` | 80 | NTP | Storm total rainfall accumulation |
 | `digital_precip_array` | 81 | DPA | Digital precipitation array |
 | `supplemental_precip_data` | 82 | SPD | Supplemental precipitation data |
 | `digital_reflectivity` | 94 | DR | Digital (base) reflectivity |
-| `digital_velocity` | 99 | DV | Digital (base) velocity |
 | `reflectivity` | 110 | N1Q | Base reflectivity layer 2 |
 | `digital_vil` | 134 | DVL | Digital vertically integrated liquid |
 | `enhanced_echo_tops` | 135 | EET | Enhanced echo tops |
 | `precipitation` | 138 | DSP | Digital storm total precipitation |
 | `super_res_reflectivity` | 153 | SDR | Super-resolution reflectivity |
-| `super_res_velocity` | 154 | SDV | Super-resolution velocity |
+| `super_res_velocity` | 154, 99 | SDV, DV | Velocity: super-res cuts 0.5-1.3, digital cuts 1.8-3.1 |
 | `super_res_spectrum_width` | 155 | SDW | Super-resolution spectrum width |
 | `differential_reflectivity` | 159 | DZD | Digital differential reflectivity |
 | `correlation_coefficient` | 161 | DCC | Digital correlation coefficient |
 | `specific_differential_phase` | 163 | DKD | Digital specific differential phase |
 | `hydrometeor_classification` | 165, 177 | DHC, HHC | Hydrometeor classification |
 | `melting_layer` | 166 | ML | Melting layer |
-| `one_hour_acc` | 169 | OHA | One hour accumulation |
 | `digital_acc_array` | 170 | DAA | Digital accumulation array |
 | `digital_storm_total_acc` | 172 | DTA | Digital storm total accumulation |
 | `digital_reflectivity_long` | 180 | TDR | Digital reflectivity (long range) |

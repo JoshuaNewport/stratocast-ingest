@@ -17,7 +17,7 @@ namespace {
     bool VERBOSE_LOGGING = false;
 
     bool IsVilProductCode(int16_t product_code) {
-        return product_code == 57 || product_code == 134;
+        return product_code == 134;
     }
 
     void log_info(const std::string& msg) {

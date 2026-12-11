@@ -56,7 +56,7 @@ static QuantRange GetQuantRange(int16_t product_code) {
     } else if (strcmp(category, "hydrometeor_classification") == 0) {
         return {0.0f, 10.0f};
     } else if (strcmp(category, "vil") == 0) {
-        // Matches the legacy NVL range used by the parser
+        // Digital VIL is decoded to kg/m^2 and stored on this range
         return {0.0f, 100.0f};
     } else if (strcmp(category, "precipitation") == 0 || 
                strcmp(category, "digital_acc_array") == 0 ||
