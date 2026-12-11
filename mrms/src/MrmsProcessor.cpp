@@ -1175,6 +1175,10 @@ bool decodeHrrr2mField(const std::string& grib, const GribGrid& grid,
 
 // Both real 2 m fields are required: wet-bulb temperature is derived from the
 // real HRRR temperature and dewpoint, never from an invented class.
+// A METAR elevation is reinterpreted as feet only when, read as metres, it
+// misses the HRRR terrain at the station by more than this.
+constexpr double kMetarFeetMismatchM = 300.0;
+
 bool decodeHrrr2mTemperature(const std::string& grib, const GribGrid& grid,
                              std::time_t target, HrrrProfile& out) {
     const bool haveTemp = decodeHrrr2mField(grib, grid, target, kParamTmp2m,
@@ -2340,8 +2344,9 @@ bool fetchMetarTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
     }
 
     // Resolve the cache's mixed elevation units against real HRRR orography at
-    // each station. A value is treated as feet only when converting it to
-    // metres puts it closer to the model terrain at that station.
+    // each station. A value is treated as feet only when it misses the model
+    // terrain at that station by more than kMetarFeetMismatchM as metres and
+    // converting it to metres at least halves that miss.
     uint32_t elevationFeetConvertedStations = 0;
     for (auto& entry : stations) {
         MetarStationVote& station = entry.second;
@@ -2365,8 +2370,14 @@ bool fetchMetarTypes(const GribGrid& grid, const std::string& mrmsTimestamp,
                 if (terrainM != kMissingTerrain) {
                     const double terrain = static_cast<double>(terrainM);
                     usedTerrain = true;
-                    if (std::abs(feetAsMetres - terrain) <
-                        std::abs(elevationM - terrain)) {
+                    // Only a reading that is far off as metres and clearly
+                    // closer as feet is converted. HRRR terrain is a 3 km
+                    // average, so a small mismatch says nothing about units,
+                    // and a correct metre value near sea level must stay.
+                    const double metreMissM = std::abs(elevationM - terrain);
+                    const double feetMissM = std::abs(feetAsMetres - terrain);
+                    if (metreMissM > kMetarFeetMismatchM &&
+                        feetMissM < 0.5 * metreMissM) {
                         elevationM = feetAsMetres;
                         ++elevationFeetConvertedStations;
                     }
