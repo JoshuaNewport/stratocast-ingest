@@ -3,9 +3,9 @@
  *
  * Every daemon owns one directory, $SC_DATA_ROOT/<family>, where <family> is
  * "l2", "l3" or "mrms". A --data-dir given on the command line always wins.
- * Without SC_DATA_ROOT the base is /srv/stratocast/data when this user can
- * write it (or create it), otherwise $XDG_DATA_HOME/stratocast-ingest
- * (~/.local/share/stratocast-ingest). An explicit SC_DATA_ROOT or --data-dir is
+ * Without SC_DATA_ROOT the base is /srv/stratoform/data when this user can
+ * write it (or create it), otherwise $XDG_DATA_HOME/stratoform-ingest
+ * (~/.local/share/stratoform-ingest). An explicit SC_DATA_ROOT or --data-dir is
  * used as given and never falls back.
  *
  * A daemon marks its directory with a ".owner" file naming its family and
@@ -22,10 +22,10 @@
 namespace sci::core {
 
 /// Default parent of every daemon's data directory.
-inline constexpr const char* kDefaultDataRoot = "/srv/stratocast/data";
+inline constexpr const char* kDefaultDataRoot = "/srv/stratoform/data";
 
-/// Per-user fallback: $XDG_DATA_HOME/stratocast-ingest if XDG_DATA_HOME is an
-/// absolute path, otherwise $HOME/.local/share/stratocast-ingest. Empty if
+/// Per-user fallback: $XDG_DATA_HOME/stratoform-ingest if XDG_DATA_HOME is an
+/// absolute path, otherwise $HOME/.local/share/stratoform-ingest. Empty if
 /// neither variable is usable.
 std::filesystem::path user_data_root();
 

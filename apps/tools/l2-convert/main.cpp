@@ -1,5 +1,5 @@
 // l2-convert - convert one Level II volume to .RDA frames with the same
-// writer stratocast-l2 uses (one sweep per tilt, dealiased velocity, 16-bit).
+// writer stratoform-l2 uses (one sweep per tilt, dealiased velocity, 16-bit).
 #include <fstream>
 #include <iostream>
 #include <sstream>

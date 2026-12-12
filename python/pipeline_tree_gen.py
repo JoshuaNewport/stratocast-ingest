@@ -1,4 +1,4 @@
-"""Regenerate docs/images/pipeline_diagram.png: how stratocast-ingest works,
+"""Regenerate docs/images/pipeline_diagram.png: how stratoform-ingest works,
 from the NOAA buckets through the daemons to the clients.
 
 Run from the repository root:  python3 python/pipeline_tree_gen.py
@@ -62,7 +62,7 @@ def generate_pipeline_diagram(output_path="docs/images/pipeline_diagram.png"):
     # --- HEADER & FOOTER ---
     ax.add_patch(patches.Rectangle((0, H - 1.7), W, 1.7, facecolor=color_header_footer,
                                    edgecolor='none', zorder=1))
-    ax.text(W / 2, H - 0.75, "STRATOCAST INGEST",
+    ax.text(W / 2, H - 0.75, "STRATOFORM INGEST",
             ha='center', va='center', fontweight='black', fontsize=34, color=color_gold, zorder=2)
     ax.text(W / 2, H - 1.35, "HOW NOAA OPEN DATA BECOMES RADAR FRAMES",
             ha='center', va='center', fontweight='bold', fontsize=13, color=color_text_secondary, zorder=2)
@@ -140,19 +140,19 @@ def generate_pipeline_diagram(output_path="docs/images/pipeline_diagram.png"):
     # ---------------------------------------------------------------- 03 ---
     dw = 5.45
     dx = [x0 + i * (full - dw) / 2 for i in range(3)]
-    draw_node(dx[0], y_dmn, dw, h_dmn, "STRATOCAST-L2",
+    draw_node(dx[0], y_dmn, dw, h_dmn, "STRATOFORM-L2",
               "scan each station's day prefix\n"
               "bzip2 records → RadarParser (Msg 31)\n"
               "REF · VEL · SW · ZDR · CC · PHI, 16-bit\n"
               "VEL dealiased · tilts + 3-D volume\n"
               "admin API :13480")
-    draw_node(dx[1], y_dmn, dw, h_dmn, "STRATOCAST-L3",
+    draw_node(dx[1], y_dmn, dw, h_dmn, "STRATOFORM-L3",
               "adaptive per-product polling / SQS\n"
               "Level III parser: radial, raster,\n"
               "digital 8/16-bit, storm features\n"
               "precip type sampled per radar\n"
               "admin API :13481")
-    draw_node(dx[2], y_dmn, dw, h_dmn, "STRATOCAST-MRMS",
+    draw_node(dx[2], y_dmn, dw, h_dmn, "STRATOFORM-MRMS",
               "composite reflectivity, GRIB2\n"
               "CONUS grid, 0.02° every 120 s\n"
               "precip-type consensus:\n"

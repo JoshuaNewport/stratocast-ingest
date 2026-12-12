@@ -1,25 +1,25 @@
-# StratoCast Ingest
+# StratoForm Ingest
 
 Ingest daemons and tools that turn NEXRAD Level II, NEXRAD Level III and
-MRMS data into the `.RDA` frames the StratoCast client reads. Three daemons
+MRMS data into the `.RDA` frames the StratoForm client reads. Three daemons
 share one CMake build, a core library and one AWS library: Level II and
 Level III read the public NEXRAD buckets, MRMS reads the public MRMS and HRRR
 buckets (with NCEP/NOMADS as fallback), and each writes its own data root.
 
 ## Status
 
-- **Level III** (`stratocast-l3`) and **MRMS** (`stratocast-mrms`) are stable
+- **Level III** (`stratoform-l3`) and **MRMS** (`stratoform-mrms`) are stable
   and have run for months of testing.
-- **Level II** (`stratocast-l2`) is a **work in progress**: its output format,
+- **Level II** (`stratoform-l2`) is a **work in progress**: its output format,
   tilt naming and velocity dealiasing may still change. Do not use it in
   production yet.
 
-![How stratocast-ingest works](./docs/images/pipeline_diagram.png)
+![How stratoform-ingest works](./docs/images/pipeline_diagram.png)
 
 ## Layout
 
 ```
-stratocast-ingest/
+stratoform-ingest/
 ├── CMakeLists.txt        top-level build (SCI_BUILD_L2/L3/MRMS, ENABLE_TESTING)
 ├── CMakePresets.json     release, dev, asan, aws
 ├── cmake/                shared compiler / LTO / -march settings
@@ -31,9 +31,9 @@ stratocast-ingest/
 ├── level3/               libsci_l3     (sci::l3)    Level III parser, RDA I/O, storage, S3/SQS fetcher
 ├── mrms/                 libsci_mrms   (sci::mrms)  MRMS GRIB2 -> RDA (needs ecCodes)
 ├── apps/
-│   ├── stratocast-l2/    Level II daemon
-│   ├── stratocast-l3/    Level III daemon
-│   ├── stratocast-mrms/  MRMS daemon
+│   ├── stratoform-l2/    Level II daemon
+│   ├── stratoform-l3/    Level III daemon
+│   ├── stratoform-mrms/  MRMS daemon
 │   └── tools/
 │       ├── l2-convert/   offline Level II -> RDA
 │       └── l3-convert/   offline Level III -> RDA
@@ -71,11 +71,11 @@ Level III RDA writer internally.
 ```bash
 cmake --preset release
 cmake --build --preset release
-ls build/release/bin    # stratocast-l2 stratocast-l3 stratocast-mrms l2-convert l3-convert
+ls build/release/bin    # stratoform-l2 stratoform-l3 stratoform-mrms l2-convert l3-convert
 ```
 
 Each daemon writes to its own directory, `$SC_DATA_ROOT/<l2|l3|mrms>`
-(`SC_DATA_ROOT` defaults to `/srv/stratocast/data`), marks it with a
+(`SC_DATA_ROOT` defaults to `/srv/stratoform/data`), marks it with a
 `.owner` file and refuses to start on a directory owned by another daemon.
 
 ## Documentation

@@ -17,7 +17,7 @@ BASE_PATH/
 ### Example
 
 ```
-/srv/stratocast/data/l3/
+/srv/stratoform/data/l3/
 ├── KTLX/
 │   ├── reflectivity/
 │   │   └── 20260417_200334/

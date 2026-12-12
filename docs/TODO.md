@@ -53,9 +53,9 @@ behaviour or interface:
   format code would still be cleaner as its own small library.
 - MRMS still uses curl for the HRRR surface subset (NOMADS `filter_hrrr_sub`
   has no S3 equivalent), METARs and the NCEP/NOMADS fallbacks.
-- `stratocast-l3` renders its terminal UI every 500 ms even when stdout is
+- `stratoform-l3` renders its terminal UI every 500 ms even when stdout is
   not a terminal (journald); Level II already checks `isatty`.
-- `stratocast-l3`'s `main.cpp` defines its signal handler inside
+- `stratoform-l3`'s `main.cpp` defines its signal handler inside
   `sci::l3`; move app-local helpers into an anonymous namespace.
 - Pre-existing warnings: ignored `system()` results in Level II
   `BackgroundFrameFetcher.cpp`, `snprintf` truncation warnings in

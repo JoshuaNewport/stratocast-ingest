@@ -1,6 +1,6 @@
 # Admin API Guide (HTML/API Endpoints)
 
-The `stratocast-l2` daemon provides a RESTful Admin API unless it is started with `--no-http`. It listens on **127.0.0.1:13480** by default; use `--port N` and `--admin-bind ADDR` to change that.
+The `stratoform-l2` daemon provides a RESTful Admin API unless it is started with `--no-http`. It listens on **127.0.0.1:13480** by default; use `--port N` and `--admin-bind ADDR` to change that.
 
 ### Base URL: `http://127.0.0.1:13480/api/`
 

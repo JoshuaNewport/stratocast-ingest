@@ -1,5 +1,5 @@
 # SciBuildFlags.cmake - compiler and optimisation settings shared by every
-# StratoCast ingest target.
+# StratoForm ingest target.
 #
 #   SCI_MARCH       Value passed to -march= ("native" by default). Set it to a
 #                   portable level such as "x86-64-v3" for AWS images, or to an
@@ -31,9 +31,9 @@ if(SCI_MARCH AND NOT SCI_MARCH STREQUAL "OFF")
     check_cxx_compiler_flag("-march=${SCI_MARCH}" ${_sci_march_var})
     if(${_sci_march_var})
         add_compile_options("-march=${SCI_MARCH}")
-        message(STATUS "StratoCast: -march=${SCI_MARCH}")
+        message(STATUS "StratoForm: -march=${SCI_MARCH}")
     else()
-        message(WARNING "StratoCast: compiler rejected -march=${SCI_MARCH}; building without it")
+        message(WARNING "StratoForm: compiler rejected -march=${SCI_MARCH}; building without it")
     endif()
 endif()
 
@@ -42,9 +42,9 @@ if(SCI_ENABLE_LTO AND CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
     check_ipo_supported(RESULT _sci_ipo_ok OUTPUT _sci_ipo_msg LANGUAGES CXX)
     if(_sci_ipo_ok)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
-        message(STATUS "StratoCast: link-time optimisation enabled")
+        message(STATUS "StratoForm: link-time optimisation enabled")
     else()
-        message(STATUS "StratoCast: link-time optimisation unavailable: ${_sci_ipo_msg}")
+        message(STATUS "StratoForm: link-time optimisation unavailable: ${_sci_ipo_msg}")
     endif()
 endif()
 

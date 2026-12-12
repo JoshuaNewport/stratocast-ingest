@@ -2,14 +2,14 @@
 
 | Binary | Role |
 | --- | --- |
-| `stratocast-l2` | Level II daemon: polls `unidata-nexrad-level2`, writes tilt and volumetric `.RDA` |
-| `stratocast-l3` | Level III daemon: polls `unidata-nexrad-level3` (S3 listing or SQS), writes `.RDA` |
-| `stratocast-mrms` | MRMS daemon: reads MRMS GRIB2 from `noaa-mrms-pds` (+ HRRR/METAR for precip type), writes the `MRMS` pseudo-station |
-| `l2-convert` | Convert one Level II volume to `.RDA` (same writer as `stratocast-l2`) |
+| `stratoform-l2` | Level II daemon: polls `unidata-nexrad-level2`, writes tilt and volumetric `.RDA` |
+| `stratoform-l3` | Level III daemon: polls `unidata-nexrad-level3` (S3 listing or SQS), writes `.RDA` |
+| `stratoform-mrms` | MRMS daemon: reads MRMS GRIB2 from `noaa-mrms-pds` (+ HRRR/METAR for precip type), writes the `MRMS` pseudo-station |
+| `l2-convert` | Convert one Level II volume to `.RDA` (same writer as `stratoform-l2`) |
 | `l3-convert` | Convert Level III files to `.RDA` under an output directory |
 
 After a build all five are in `build/<preset>/bin/`, for example
-`build/release/bin/stratocast-l2`; after `cmake --install` they are in
+`build/release/bin/stratoform-l2`; after `cmake --install` they are in
 `<prefix>/bin/`.
 
 Configuration priority for every daemon: command line, then environment,
@@ -22,17 +22,17 @@ Each daemon owns one directory and nothing else:
 
 | Daemon | Default directory | Override |
 | --- | --- | --- |
-| `stratocast-l2` | `$SC_DATA_ROOT/l2` | `--data-dir` |
-| `stratocast-l3` | `$SC_DATA_ROOT/l3` | `--data-dir` |
-| `stratocast-mrms` | `$SC_DATA_ROOT/mrms` | `--data-dir` |
+| `stratoform-l2` | `$SC_DATA_ROOT/l2` | `--data-dir` |
+| `stratoform-l3` | `$SC_DATA_ROOT/l3` | `--data-dir` |
+| `stratoform-mrms` | `$SC_DATA_ROOT/mrms` | `--data-dir` |
 
-Without `SC_DATA_ROOT` the root is `/srv/stratocast/data` when you can
-write it, otherwise `~/.local/share/stratocast-ingest`; the startup log says which
+Without `SC_DATA_ROOT` the root is `/srv/stratoform/data` when you can
+write it, otherwise `~/.local/share/stratoform-ingest`; the startup log says which
 one and why (full order in [PORTS_AND_ENV.md](./PORTS_AND_ENV.md#data-roots)).
 To run as yourself against a specific folder:
 
 ```bash
-SC_DATA_ROOT=~/stratocast-data build/release/bin/stratocast-l3
+SC_DATA_ROOT=~/stratoform-data build/release/bin/stratoform-l3
 ```
 
 A client or file server that reads the frames must point at the family
@@ -45,13 +45,13 @@ an error if the directory is owned by another daemon, lies inside another
 daemon's directory, or contains one (searched two levels deep). Cleanup only
 ever walks the daemon's own directory.
 
-`stratocast-l3` also *reads* the MRMS directory (`--mrms-data-dir`, default
+`stratoform-l3` also *reads* the MRMS directory (`--mrms-data-dir`, default
 `$SC_DATA_ROOT/mrms`) for the full-domain precipitation-type grid used by
 single-site precipitation type. Before the merge MRMS and Level III shared
 one directory and one `index.db`; consumers that read MRMS frames must now
 look in the MRMS directory.
 
-## stratocast-l2
+## stratoform-l2
 
 ```
 --no-http             Disable the admin API
@@ -66,7 +66,7 @@ look in the MRMS directory.
 --buffer-size N       Buffer size in MB
 ```
 
-## stratocast-l3
+## stratoform-l3
 
 ```
 --no-http             Disable the admin API
@@ -82,7 +82,7 @@ look in the MRMS directory.
 `level3_config.json` is read from and written to the working directory
 (see `deploy/level3_config.example.json`).
 
-## stratocast-mrms
+## stratoform-mrms
 
 ```
 --data-dir PATH       Data directory (default $SC_DATA_ROOT/mrms)
@@ -95,7 +95,7 @@ look in the MRMS directory.
 --no-hrrr             No HRRR (precipitation type from MRMS and METARs only)
 ```
 
-Run `stratocast-mrms --help` for the polar geometry options.
+Run `stratoform-mrms --help` for the polar geometry options.
 
 ## Tools
 
@@ -107,5 +107,5 @@ l3-convert <input_dir_or_file> <output_dir> [--bits 8|16]
 ## AWS credentials
 
 The Level II and Level III buckets are public and read anonymously. SQS mode
-(`stratocast-l3`) uses the standard AWS credential chain
+(`stratoform-l3`) uses the standard AWS credential chain
 (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, instance profile, ...).

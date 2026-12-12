@@ -22,9 +22,9 @@ const char* nonempty_env(const char* name) {
 
 fs::path user_data_root() {
     if (const char* xdg = nonempty_env("XDG_DATA_HOME"); xdg && fs::path(xdg).is_absolute())
-        return fs::path(xdg) / "stratocast-ingest";
+        return fs::path(xdg) / "stratoform-ingest";
     if (const char* home = nonempty_env("HOME"))
-        return fs::path(home) / ".local" / "share" / "stratocast-ingest";
+        return fs::path(home) / ".local" / "share" / "stratoform-ingest";
     return {};
 }
 

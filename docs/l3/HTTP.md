@@ -1,6 +1,6 @@
 # Admin API Guide (HTML/API Endpoints)
 
-The `stratocast-l3` daemon provides a RESTful Admin API by default. It can be disabled by starting the service with the `--no-http` flag. It listens on **127.0.0.1:13481** by default; use `--port N` and `--admin-bind ADDR` to change that.
+The `stratoform-l3` daemon provides a RESTful Admin API by default. It can be disabled by starting the service with the `--no-http` flag. It listens on **127.0.0.1:13481** by default; use `--port N` and `--admin-bind ADDR` to change that.
 
 ### Base URL: `http://127.0.0.1:13481/api/`
 

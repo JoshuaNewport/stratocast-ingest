@@ -23,19 +23,19 @@ int main() {
     // Resolution: SC_DATA_ROOT, default, and --data-dir override.
     ::unsetenv("SC_DATA_ROOT");
     ::setenv("XDG_DATA_HOME", (base / "xdg").c_str(), 1);
-    assert(user_data_root() == base / "xdg" / "stratocast-ingest");
+    assert(user_data_root() == base / "xdg" / "stratoform-ingest");
     if (is_writable_or_creatable(kDefaultDataRoot)) {
         assert(resolve_data_dir("l2") == fs::path(kDefaultDataRoot) / "l2");
         assert(data_dir_source() == "default root");
     } else {
         // Without SC_DATA_ROOT an unwritable /srv falls back to the user root.
-        assert(resolve_data_dir("l2") == base / "xdg" / "stratocast-ingest" / "l2");
+        assert(resolve_data_dir("l2") == base / "xdg" / "stratoform-ingest" / "l2");
         assert(data_dir_source().rfind("per-user fallback", 0) == 0);
     }
     // A relative XDG_DATA_HOME is ignored in favour of $HOME.
     ::setenv("XDG_DATA_HOME", "relative/dir", 1);
     ::setenv("HOME", (base / "home").c_str(), 1);
-    assert(user_data_root() == base / "home" / ".local" / "share" / "stratocast-ingest");
+    assert(user_data_root() == base / "home" / ".local" / "share" / "stratoform-ingest");
     ::unsetenv("XDG_DATA_HOME");
 
     // Writability: an existing writable dir, a creatable child, and a path

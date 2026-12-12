@@ -40,7 +40,7 @@ void test_quantization_roundtrip() {
 
 int main() {
     std::cout << "=" << std::string(60, '=') << "\n";
-    std::cout << "QUANTIZATION TEST SUITE FOR STRATOCAST-L2\n";
+    std::cout << "QUANTIZATION TEST SUITE FOR STRATOFORM-L2\n";
     std::cout << "=" << std::string(60, '=') << "\n";
     
     test_quantization_roundtrip();

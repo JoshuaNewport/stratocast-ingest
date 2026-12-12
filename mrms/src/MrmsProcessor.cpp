@@ -1,7 +1,7 @@
 // MRMS -> lightweight RDA processor.
 //
 // This tool fetches real NOAA/NCEP MRMS GRIB2 products, resamples them into a
-// polar pseudo-station geometry, and writes .RDA files that StratoCast can load
+// polar pseudo-station geometry, and writes .RDA files that StratoForm can load
 // exactly like an individual NEXRAD station. It deliberately reuses the
 // Level III (sci::l3) RDA writer/reader so the binary layout and quantization
 // metadata stay identical to the existing pipeline.
@@ -372,8 +372,8 @@ void printUsage(const char* program) {
         << "\n"
         << "Options:\n"
         << "  --data-dir PATH       MRMS data directory (default: $SC_DATA_ROOT/mrms,\n"
-        << "                        without SC_DATA_ROOT: /srv/stratocast/data if writable,\n"
-        << "                        else ~/.local/share/stratocast-ingest)\n"
+        << "                        without SC_DATA_ROOT: /srv/stratoform/data if writable,\n"
+        << "                        else ~/.local/share/stratoform-ingest)\n"
         << "  --once                Run one fetch/process cycle and exit\n"
         << "  --interval N          Seconds between cycles when not --once (default: 120)\n"
         << "  --validate            Read back each RDA file and report metadata/coverage\n"
@@ -540,7 +540,7 @@ bool downloadUrl(const std::string& url, std::string& out) {
         out.clear();
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoCast-MRMS/1.0");
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoForm-MRMS/1.0");
         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -591,7 +591,7 @@ bool downloadUrlRange(const std::string& url, size_t start, size_t end,
         out.clear();
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoCast-MRMS/1.0");
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoForm-MRMS/1.0");
         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -642,7 +642,7 @@ bool downloadUrlOnceQuiet404(const std::string& url, std::string& out) {
     out.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoCast-MRMS/1.0");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "StratoForm-MRMS/1.0");
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 20L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -2074,7 +2074,7 @@ double wetBulbC(double tempC, double dewC) {
 }
 
 // Real METAR present weather and surface temperature/dewpoint from the same
-// aviationweather.gov cache StratoCast already displays. One nearest, recent
+// aviationweather.gov cache StratoForm already displays. One nearest, recent
 // station vote is placed on the native MRMS grid; dense station clusters do
 // not receive extra weight.
 constexpr const char* kMetarCacheUrl =

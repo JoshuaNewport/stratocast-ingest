@@ -16,7 +16,7 @@ struct FrameWriteResult {
 
 /**
  * Write one parsed Level II moment as .RDA frames: one file per tilt and one
- * volumetric file. Shared by stratocast-l2 and l2-convert.
+ * volumetric file. Shared by stratoform-l2 and l2-convert.
  *
  * - One sweep per tilt (most gates of this moment, earliest on ties), so
  *   split cuts and SAILS repeats are never merged across scan times.

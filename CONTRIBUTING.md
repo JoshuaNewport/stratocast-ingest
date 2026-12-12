@@ -1,4 +1,4 @@
-# Contributing to StratoCast Ingest
+# Contributing to StratoForm Ingest
 
 First off, thank you for considering contributing! It's people like you that make the open-source community such an amazing place to learn, inspire, and create.
 

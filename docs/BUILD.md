@@ -1,4 +1,4 @@
-# Building StratoCast Ingest
+# Building StratoForm Ingest
 
 ## Prerequisites
 
@@ -59,7 +59,7 @@ Each preset builds into `build/<preset>`. All five executables go to one
 flat folder, and test executables to their own:
 
 ```
-build/release/bin/     stratocast-l2  stratocast-l3  stratocast-mrms  l2-convert  l3-convert
+build/release/bin/     stratoform-l2  stratoform-l3  stratoform-mrms  l2-convert  l3-convert
 build/release/tests/   test executables (with ENABLE_TESTING=ON)
 ```
 
@@ -67,9 +67,9 @@ build/release/tests/   test executables (with ENABLE_TESTING=ON)
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `SCI_BUILD_L2` | `ON` | Level II library, `stratocast-l2`, `l2-convert` |
-| `SCI_BUILD_L3` | `ON` | Level III library, `stratocast-l3`, `l3-convert` |
-| `SCI_BUILD_MRMS` | `ON` | `stratocast-mrms`; silently skipped when ecCodes is missing, needs L3 |
+| `SCI_BUILD_L2` | `ON` | Level II library, `stratoform-l2`, `l2-convert` |
+| `SCI_BUILD_L3` | `ON` | Level III library, `stratoform-l3`, `l3-convert` |
+| `SCI_BUILD_MRMS` | `ON` | `stratoform-mrms`; silently skipped when ecCodes is missing, needs L3 |
 | `ENABLE_TESTING` | `OFF` | build and register the tests (`ctest`) |
 | `SCI_MARCH` | `native` | value for `-march=`; empty or `OFF` omits it |
 | `SCI_ENABLE_LTO` | `ON` | link-time optimisation when the toolchain supports it |

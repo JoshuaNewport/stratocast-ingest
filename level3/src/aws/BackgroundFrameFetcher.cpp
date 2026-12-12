@@ -36,7 +36,7 @@ static std::string get_s3_station_id(const std::string& radarId) {
 namespace {
 
 // Single-site precipitation type is sampled from the full-domain consensus
-// grid produced by stratocast-mrms. It uses the same votes as the MRMS overlay
+// grid produced by stratoform-mrms. It uses the same votes as the MRMS overlay
 // but has no MRMS footprint gate; the local radar reflectivity is the only
 // visibility mask.
 constexpr int16_t kSingleSitePrecipProductCode = 177;  // HHC category
@@ -151,7 +151,7 @@ std::string findPrecipGridTimestamp(const std::string& basePath,
     return best;
 }
 
-// The full-domain type grid plus, when stratocast-mrms published it, the HRRR
+// The full-domain type grid plus, when stratoform-mrms published it, the HRRR
 // steering wind beside it (two 8-bit grid frames, m/s = (level - 128) / 2,
 // level 1 = no data).
 struct PrecipGridEntry {

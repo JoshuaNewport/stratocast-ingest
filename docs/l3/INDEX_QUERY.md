@@ -1,6 +1,6 @@
 # Index Database Query Guide
 
-The system uses a SQLite database named `index.db` located in the base storage directory (default `$SC_DATA_ROOT/l3/index.db`, i.e. `/srv/stratocast/data/l3/index.db`) to manage metadata for all stored radar frames. This replaces the previous multi-JSON file approach, providing better concurrency and faster querying.
+The system uses a SQLite database named `index.db` located in the base storage directory (default `$SC_DATA_ROOT/l3/index.db`, i.e. `/srv/stratoform/data/l3/index.db`) to manage metadata for all stored radar frames. This replaces the previous multi-JSON file approach, providing better concurrency and faster querying.
 
 ## Database Schema
 
@@ -65,7 +65,7 @@ ORDER BY filename ASC;
 You can inspect the database using the SQLite command-line tool:
 
 ```bash
-sqlite3 /srv/stratocast/data/l3/index.db
+sqlite3 /srv/stratoform/data/l3/index.db
 ```
 
 Inside the SQLite prompt, you can run `.schema` to see the table structure or `.tables` to list tables.

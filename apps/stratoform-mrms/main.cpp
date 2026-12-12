@@ -1,4 +1,4 @@
-// stratocast-mrms - MRMS -> RDA pseudo-station daemon. The implementation
+// stratoform-mrms - MRMS -> RDA pseudo-station daemon. The implementation
 // lives in mrms/ (sci::mrms).
 #include "sci/mrms/MrmsProcessor.h"
 

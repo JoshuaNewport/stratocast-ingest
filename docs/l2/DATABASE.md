@@ -5,7 +5,7 @@ The Level II processor uses a centralized SQLite database to manage metadata for
 ## Database Details
 
 - **Filename**: `index.db`
-- **Location**: Base storage directory (default: `$SC_DATA_ROOT/l2/index.db`, i.e. `/srv/stratocast/data/l2/index.db`)
+- **Location**: Base storage directory (default: `$SC_DATA_ROOT/l2/index.db`, i.e. `/srv/stratoform/data/l2/index.db`)
 - **Table Name**: `levelii_frames` (Shared with sister programs using the same database file)
 
 ## Schema

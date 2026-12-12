@@ -1,9 +1,9 @@
 /*
- * stratocast-l2 - NEXRAD Level II ingest daemon.
+ * stratoform-l2 - NEXRAD Level II ingest daemon.
  *
  * Polls the public Level II bucket through the shared sci::aws library and
  * writes tilt and volumetric .RDA frames to $SC_DATA_ROOT/l2. Runs alongside
- * stratocast-l3 and stratocast-mrms; the data server reads all three roots.
+ * stratoform-l3 and stratoform-mrms; the data server reads all three roots.
  */
 
 #include <iostream>
@@ -85,7 +85,7 @@ int main(int argc, char* argv[]) {
                       << "  --threads N         Number of worker threads\n"
                       << "  --data-dir PATH     Directory where Level II data will be stored\n"
                       << "                      (default: $SC_DATA_ROOT/l2; without SC_DATA_ROOT,\n"
-                      << "                       /srv/stratocast/data if writable, else ~/.local/share/stratocast-ingest)\n"
+                      << "                       /srv/stratoform/data if writable, else ~/.local/share/stratoform-ingest)\n"
                       << "  --buffer-count N    Number of pre-allocated buffers\n"
                       << "  --buffer-size N     Size of each buffer in MB\n"
                       << "  --help              Show this help message\n";

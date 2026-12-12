@@ -11,7 +11,7 @@
 namespace sci::mrms {
 
 /// Parses the command line and runs the processor; returns the process exit
-/// status. This is the whole of stratocast-mrms's main().
+/// status. This is the whole of stratoform-mrms's main().
 int run(int argc, char** argv);
 
 } // namespace sci::mrms

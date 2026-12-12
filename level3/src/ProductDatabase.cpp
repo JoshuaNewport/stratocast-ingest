@@ -41,7 +41,7 @@ void ProductDatabase::InitializeProducts() {
     // poll, so retired products (N0R/N0V/N0Q/N0U families, NSW, N1P/N3P/NTP,
     // DPA, SPD, DSP, SDW, TRU) were removed after checking the live bucket on
     // 2026-12-08. Legacy NVL (57) and OHA (169) were dropped on 2026-12-11:
-    // DVL (134) and DAA (170) carry the same fields at higher resolution. The storage category is the product id StratoCast requests.
+    // DVL (134) and DAA (170) carry the same fields at higher resolution. The storage category is the product id StratoForm requests.
     // AWIPS letters: NY = lowest (SAILS) cut, N0 = 0.5, NA = 0.9, N1 = 1.3,
     // NB = 1.8, N2 = 2.4, N3 = 3.1 degrees on most VCPs.
     add_product(37, "NCR", "Composite Reflectivity", {"NCR"}, "reflectivity", "composite_reflectivity", false, {0xBA07});
@@ -53,7 +53,7 @@ void ProductDatabase::InitializeProducts() {
     add_product(59, "HI", "Hail Index", {"NHI"}, "hail_index", "hail_index", false, {13, 14, 15, 19, 8, 10});
     add_product(61, "TVS", "Tornado Vortex Signature", {"NTV"}, "tornado", "tornado", false, {12, 15, 20, 26, 8, 10});
     // Digital velocity (99) is only published above the super-res cuts, so it
-    // is stored with super-res velocity (154): together they give StratoCast
+    // is stored with super-res velocity (154): together they give StratoForm
     // one velocity product with every tilt (0.5-1.3 at 0.5 deg azimuth,
     // 1.8-3.1 at 1 deg). Both use the same 0.5 m/s level scale.
     add_product(99, "DV", "Digital Velocity", {"NBU", "N2U", "N3U"}, "digital_velocity", "super_res_velocity", true, {16});

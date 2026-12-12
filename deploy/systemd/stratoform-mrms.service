@@ -1,5 +1,5 @@
 [Unit]
-Description=StratoCast Level III ingest daemon
+Description=StratoForm MRMS ingest daemon
 After=network-online.target
 Wants=network-online.target
 # A refused data root (.owner check) fails every start; give up after 5 tries.
@@ -8,21 +8,21 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=stratocast
-Group=stratocast
-Environment=SC_DATA_ROOT=/srv/stratocast/data
-EnvironmentFile=-/etc/stratocast/stratocast.env
+User=stratoform
+Group=stratoform
+Environment=SC_DATA_ROOT=/srv/stratoform/data
+EnvironmentFile=-/etc/stratoform/stratoform.env
 # The data root is created and claimed (.owner) by the daemon itself.
-WorkingDirectory=/srv/stratocast
-ExecStart=/opt/stratocast/bin/stratocast-l3
+WorkingDirectory=/srv/stratoform
+ExecStart=/opt/stratoform/bin/stratoform-mrms
 Restart=on-failure
 RestartSec=10
-# Admin API: 127.0.0.1:13481. Reads (never writes) $SC_DATA_ROOT/mrms.
+# No admin API; runs a fetch cycle every 120 s (--interval).
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/srv/stratocast
+ReadWritePaths=/srv/stratoform
 
 [Install]
 WantedBy=multi-user.target

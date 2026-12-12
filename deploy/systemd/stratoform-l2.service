@@ -1,5 +1,5 @@
 [Unit]
-Description=StratoCast Level II ingest daemon
+Description=StratoForm Level II ingest daemon
 After=network-online.target
 Wants=network-online.target
 # A refused data root (.owner check) fails every start; give up after 5 tries.
@@ -8,13 +8,13 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=stratocast
-Group=stratocast
-Environment=SC_DATA_ROOT=/srv/stratocast/data
-EnvironmentFile=-/etc/stratocast/stratocast.env
+User=stratoform
+Group=stratoform
+Environment=SC_DATA_ROOT=/srv/stratoform/data
+EnvironmentFile=-/etc/stratoform/stratoform.env
 # The data root is created and claimed (.owner) by the daemon itself.
-WorkingDirectory=/srv/stratocast
-ExecStart=/opt/stratocast/bin/stratocast-l2
+WorkingDirectory=/srv/stratoform
+ExecStart=/opt/stratoform/bin/stratoform-l2
 Restart=on-failure
 RestartSec=10
 # Admin API: 127.0.0.1:13480 (use --admin-bind to expose it).
@@ -22,7 +22,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/srv/stratocast
+ReadWritePaths=/srv/stratoform
 
 [Install]
 WantedBy=multi-user.target

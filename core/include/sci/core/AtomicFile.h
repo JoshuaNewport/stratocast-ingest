@@ -1,7 +1,7 @@
 /**
  * AtomicFile.h - publish files with "write to a temporary, then rename".
  *
- * Readers (the StratoCast client, the HTTP servers, cleanup passes) only ever
+ * Readers (the StratoForm client, the HTTP servers, cleanup passes) only ever
  * see either the previous complete file or the new complete file, never a
  * partially written one. The temporary lives next to the destination
  * ("<name>.tmp") so the final rename stays on one filesystem and is atomic.

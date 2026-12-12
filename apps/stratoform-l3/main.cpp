@@ -73,7 +73,7 @@ int main(int argc, char* argv[]) {
                       << "  --threads N            Number of worker threads\n"
                       << "  --data-dir PATH        Directory where Level III data will be stored\n"
                       << "                         (default: $SC_DATA_ROOT/l3; without SC_DATA_ROOT,\n"
-                      << "                          /srv/stratocast/data if writable, else ~/.local/share/stratocast-ingest)\n"
+                      << "                          /srv/stratoform/data if writable, else ~/.local/share/stratoform-ingest)\n"
                       << "  --mrms-data-dir PATH   MRMS data directory read for single-site precip type\n"
                       << "                         (default: $SC_DATA_ROOT/mrms)\n"
                       << "  --bits N               Storage bit depth (8 or 16, default: 8)\n"
